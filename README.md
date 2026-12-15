@@ -124,6 +124,10 @@ npm test
 
 Tests run the scope against a small fixture server over real stdio, including approvals with a client that says yes, says no, or can't ask.
 
+## More tools
+
+mcp-scope is the first of a few small open-source tools for running agents in production. To get one short email when the next one ships, sign up at [sambstudio.com/oss](https://sambstudio.com/oss/#notify). No tracking, unsubscribe anytime.
+
 ## License
 
 MIT. Made by [Sam B Studio](https://sambstudio.com).
