@@ -1,0 +1,53 @@
+{
+  "name": "@sambstudio/mcp-scope",
+  "version": "0.1.1",
+  "description": "Put a scope in front of any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.",
+  "type": "module",
+  "bin": {
+    "mcp-scope": "dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc && chmod +x dist/cli.js",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "agents",
+    "ai",
+    "llm",
+    "security",
+    "proxy",
+    "cursor"
+  ],
+  "author": "Sam B Studio (https://sambstudio.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sambstudio/mcp-scope.git"
+  },
+  "homepage": "https://sambstudio.com/oss/mcp-scope/",
+  "bugs": {
+    "url": "https://github.com/sambstudio/mcp-scope/issues"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

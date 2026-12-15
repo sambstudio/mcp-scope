@@ -1,0 +1,98 @@
+import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { ScopeConfig } from "./config.js";
+import { Policy } from "./policy.js";
+import { connectUpstream, estimateTokens, listAllTools } from "./upstream.js";
+
+const n = (x: number) => x.toLocaleString("en-US");
+
+export function report(tools: Tool[], config: ScopeConfig, label: string, configPath?: string): string {
+  const policy = new Policy(config);
+  const kept = tools.filter((t) => policy.isAllowed(t.name));
+  const presented = kept.map((t) => policy.present(t));
+  const before = estimateTokens(tools);
+  const after = estimateTokens(presented);
+  const cut = before ? Math.round((1 - after / before) * 100) : 0;
+
+  const lines: string[] = [];
+  lines.push(`${label}: ${tools.length} tools, ~${n(before)} tokens of tool definitions`);
+  if (configPath) {
+    lines.push(`With ${configPath}: ${kept.length} tools, ~${n(after)} tokens (${cut > 0 ? "-" : ""}${Math.abs(cut)}%)`);
+  } else {
+    lines.push("No config found: every tool is passed through. Run `npx @sambstudio/mcp-scope init -- <server>` to write one.");
+  }
+  lines.push("");
+
+  const width = Math.min(40, Math.max(4, ...tools.map((t) => t.name.length)));
+  for (const t of tools) {
+    const notes: string[] = [];
+    if (!policy.isAllowed(t.name)) notes.push("hidden");
+    else {
+      notes.push("shown");
+      const locks = Object.keys(policy.locks(t.name));
+      if (locks.length) notes.push(`locked: ${locks.join(", ")}`);
+      const limits = Object.keys(policy.limits(t.name));
+      if (limits.length) notes.push(`limited: ${limits.join(", ")}`);
+      if (policy.needsApproval(t.name)) notes.push("needs approval");
+    }
+    lines.push(`  ${t.name.padEnd(width)}  ${notes.join(" · ")}`);
+  }
+  lines.push("");
+  lines.push("Tokens are an estimate (characters / 4) of the tool definitions a client sends the model on every turn.");
+  return lines.join("\n");
+}
+
+export function starterConfig(tools: Tool[], label: string): string {
+  const out: string[] = [];
+  out.push(`# mcp-scope config for ${label}`);
+  out.push(`# ${tools.length} tools found. Delete the ones the agent doesn't need.`);
+  out.push("");
+  out.push("tools:");
+  out.push("  allow:");
+  const width = Math.min(36, Math.max(...tools.map((t) => t.name.length), 0));
+  for (const t of tools) {
+    let first = (t.description ?? "").split("\n")[0].trim();
+    if (first.length > 72) first = first.slice(0, 72).replace(/\s+\S*$/, "") + "...";
+    out.push(`    - ${first ? `${t.name.padEnd(width)}  # ${first}` : t.name}`);
+  }
+  out.push("  # deny: [\"delete_*\"]");
+  out.push("");
+  out.push("# Fixed arguments. The agent never sees them and can't change them.");
+  out.push("# lock:");
+  out.push("#   some_tool:");
+  out.push("#     region: EMEA");
+  out.push("");
+  out.push("# Bounds on arguments the agent does set.");
+  out.push("# limit:");
+  out.push("#   some_tool:");
+  out.push("#     row_limit: { max: 500 }");
+  out.push("");
+  out.push("# Tools a person has to approve before each call (needs a client with elicitation).");
+  out.push("# approve: [\"create_*\", \"send_*\"]");
+  out.push("");
+  out.push("log:");
+  out.push("  file: ./mcp-scope.jsonl");
+  return out.join("\n") + "\n";
+}
+
+export async function runInspect(config: ScopeConfig, command: string, args: string[], configPath?: string) {
+  const client = await connectUpstream(command, args);
+  try {
+    const tools = await listAllTools(client);
+    const info = client.getServerVersion();
+    const label = info ? `${info.name} ${info.version}` : command;
+    process.stdout.write(report(tools, config, label, configPath) + "\n");
+  } finally {
+    await client.close();
+  }
+}
+
+export async function runInit(command: string, args: string[]) {
+  const client = await connectUpstream(command, args);
+  try {
+    const tools = await listAllTools(client);
+    const info = client.getServerVersion();
+    process.stdout.write(starterConfig(tools, info ? `${info.name} ${info.version}` : command));
+  } finally {
+    await client.close();
+  }
+}

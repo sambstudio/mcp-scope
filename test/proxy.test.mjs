@@ -1,0 +1,157 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+import { spawnSync } from "node:child_process";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { parse } from "yaml";
+import { validate } from "../dist/config.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const cli = join(here, "..", "dist", "cli.js");
+const fixture = join(here, "fixture-server.mjs");
+const dir = mkdtempSync(join(tmpdir(), "mcp-scope-"));
+const logFile = join(dir, "calls.jsonl");
+const configFile = join(dir, "scope.yaml");
+
+writeFileSync(configFile, `
+tools:
+  allow: ["search_*", "get_issue", "create_comment", "run_query", "delete_*"]
+  deny: ["delete_*"]
+lock:
+  search_issues: { repo: acme/api }
+limit:
+  run_query:
+    row_limit: { max: 500 }
+    region: { enum: [EMEA] }
+approve: [create_comment]
+log:
+  file: ${logFile}
+`);
+
+async function connect({ answer } = {}) {
+  const client = new Client({ name: "test", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
+  if (answer) client.setRequestHandler(ElicitRequestSchema, async (req) => {
+    client.lastPrompt = req.params.message;
+    return { action: answer, content: {} };
+  });
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "--config", configFile, "--", process.execPath, fixture], stderr: "pipe" }));
+  return client;
+}
+
+const text = (r) => r.content[0].text;
+const echoed = (r) => JSON.parse(text(r)).args;
+const lastLog = () => readFileSync(logFile, "utf8").trim().split("\n").map((l) => JSON.parse(l)).at(-1);
+
+let client;
+before(async () => { client = await connect(); });
+after(async () => { await client.close(); });
+
+test("lists only the allowed tools, shaped by the config", async () => {
+  const { tools } = await client.listTools();
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["create_comment", "get_issue", "run_query", "search_issues"]);
+  const search = tools.find((t) => t.name === "search_issues");
+  assert.deepEqual(Object.keys(search.inputSchema.properties), ["query"]);
+  const q = tools.find((t) => t.name === "run_query");
+  assert.equal(q.inputSchema.properties.row_limit.maximum, 500);
+  assert.match(tools.find((t) => t.name === "create_comment").description, /approve/);
+});
+
+test("locked arguments reach the server no matter what the agent sends", async () => {
+  const r = await client.callTool({ name: "search_issues", arguments: { query: "login bug", repo: "someone/else" } });
+  assert.deepEqual(echoed(r), { query: "login bug", repo: "acme/api" });
+  const e = lastLog();
+  assert.equal(e.decision, "allowed");
+  assert.deepEqual(e.overridden, ["repo"]);
+});
+
+test("limits reject bad calls with a reason the agent can act on", async () => {
+  const r = await client.callTool({ name: "run_query", arguments: { sql: "select 1", row_limit: 10000, region: "US" } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /row_limit must be at most 500/);
+  assert.match(text(r), /region must be one of "EMEA"/);
+  assert.equal(lastLog().decision, "rejected");
+  const ok = await client.callTool({ name: "run_query", arguments: { sql: "select 1", row_limit: 50, region: "EMEA" } });
+  assert.equal(ok.isError, undefined);
+});
+
+test("hidden tools can't be called", async () => {
+  const r = await client.callTool({ name: "delete_repo", arguments: { repo: "acme/api" } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /not available/);
+  assert.equal(lastLog().decision, "blocked");
+});
+
+test("secrets are redacted in the log", async () => {
+  await client.callTool({ name: "get_issue", arguments: { id: 7, api_token: "abc123" } });
+  const e = lastLog();
+  assert.equal(e.args.api_token, "[redacted]");
+  assert.equal(e.args.id, 7);
+  assert.ok(e.ms >= 0);
+});
+
+test("approval: refused when the client can't ask a person", async () => {
+  const r = await client.callTool({ name: "create_comment", arguments: { issue: 1, body: "hi" } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /approval/);
+  assert.equal(lastLog().decision, "unapproved");
+});
+
+test("approval: a person says yes", async () => {
+  const c = await connect({ answer: "accept" });
+  const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "shipping the fix" } });
+  assert.deepEqual(echoed(r), { issue: 1, body: "shipping the fix" });
+  assert.match(c.lastPrompt, /create_comment/);
+  assert.match(c.lastPrompt, /shipping the fix/);
+  assert.equal(lastLog().decision, "approved");
+  await c.close();
+});
+
+test("approval: a malformed call is rejected before anyone is asked", async () => {
+  const c = await connect({ answer: "accept" });
+  const r = await c.callTool({ name: "create_comment", arguments: { issue_id: 1, body: "x" } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /missing required argument: issue/);
+  assert.equal(c.lastPrompt, undefined);
+  assert.equal(lastLog().decision, "rejected");
+  await c.close();
+});
+
+test("approval: a person says no", async () => {
+  const c = await connect({ answer: "decline" });
+  const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "x" } });
+  assert.equal(r.isError, true);
+  assert.match(text(r), /A person declined/);
+  assert.equal(lastLog().decision, "declined");
+  await c.close();
+});
+
+test("inspect shows what the agent will see", () => {
+  const r = spawnSync(process.execPath, [cli, "inspect", "--config", configFile, "--", process.execPath, fixture], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /fixture 1\.0\.0: 6 tools/);
+  assert.match(r.stdout, /4 tools/);
+  assert.match(r.stdout, /delete_repo\s+hidden/);
+  assert.match(r.stdout, /search_issues\s+shown · locked: repo/);
+  assert.match(r.stdout, /create_comment\s+shown · needs approval/);
+});
+
+test("init writes a config that loads", () => {
+  const r = spawnSync(process.execPath, [cli, "init", "--", process.execPath, fixture], { encoding: "utf8" });
+  assert.equal(r.status, 0, r.stderr);
+  const cfg = validate(parse(r.stdout));
+  assert.equal(cfg.tools.allow.length, 6);
+});
+
+test("bad config fails fast with a clear message", () => {
+  const bad = join(dir, "bad.yaml");
+  writeFileSync(bad, "tools:\n  alow: [x]\n");
+  const r = spawnSync(process.execPath, [cli, "--config", bad, "--", process.execPath, fixture], { encoding: "utf8" });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /unknown key "alow"/);
+  assert.ok(existsSync(logFile));
+});

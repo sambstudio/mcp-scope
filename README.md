@@ -1,0 +1,129 @@
+# mcp-scope
+
+[![test](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml/badge.svg)](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml)
+[![npm](https://img.shields.io/npm/v/@sambstudio/mcp-scope)](https://www.npmjs.com/package/@sambstudio/mcp-scope)
+
+Put a scope in front of any MCP server. The agent sees only the tools you pick, can't change the arguments you fix, stays inside your limits, waits for a person on the calls you choose, and every call goes in a log.
+
+No changes to the server or the client. It's one config file and one extra word in front of the server command.
+
+![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
+
+**Watch the 60-second demo:** a planted note in a doc tells an agent to copy a salary file into shared docs. Straight to the server, it works. Through mcp-scope, it doesn't. [sambstudio.com/oss/mcp-scope](https://sambstudio.com/oss/mcp-scope/)
+
+## Why
+
+- **Too many tools.** A client sends every tool definition to the model on every turn. Agents pick the wrong tool more often when there are 40 to choose from, and you pay for the tokens either way.
+- **Arguments you'd rather not leave to the model.** Which repo, which region, which folder, how many rows. A line planted in a document the agent reads can talk it into changing them.
+- **Calls that should wait for a person.** Writes, sends, deletes.
+- **No record.** When something goes wrong you want to see what was called, with what, and who said yes.
+
+## Quick start
+
+1. Write a starter config from the server's own tool list:
+
+   ```
+   npx @sambstudio/mcp-scope init -- npx -y @modelcontextprotocol/server-filesystem ~/project > mcp-scope.yaml
+   ```
+
+2. Delete the tools the agent doesn't need, then check what's left:
+
+   ```
+   npx @sambstudio/mcp-scope inspect -- npx -y @modelcontextprotocol/server-filesystem ~/project
+   ```
+
+3. Point your client at the scope instead of the server. In your client's MCP config (for example `.mcp.json`, or Cursor's `mcp.json`):
+
+   ```json
+   {
+     "mcpServers": {
+       "files": {
+         "command": "npx",
+         "args": [
+           "-y", "@sambstudio/mcp-scope", "--config", "/Users/you/mcp-scope.yaml",
+           "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/Users/you/project"
+         ]
+       }
+     }
+   }
+   ```
+
+   Everything after `--` is the server command you had before. Environment variables pass through to it, so tokens like `GITHUB_TOKEN` still work.
+
+## Config
+
+```yaml
+tools:
+  allow: [read_text_file, list_directory, search_files, write_file]   # names or patterns like "get_*"
+  deny: ["delete_*"]                                                  # applied after allow
+
+lock:                       # fixed arguments
+  search_files:
+    path: /Users/you/project/docs
+
+limit:                      # bounds on arguments the agent does set
+  run_query:
+    row_limit: { min: 1, max: 500 }
+    region: { enum: [EMEA] }
+    table: { pattern: "^reporting_" }
+  read_text_file:
+    path: { within: /Users/you/project/docs }   # ".." is resolved first
+
+approve: [write_file, "send_*"]   # a person says yes to each call
+
+log:
+  file: ./mcp-scope.jsonl   # relative to this config file
+  redact: [ssn, "*_secret"]  # added to the defaults
+  args: true                 # set false to log tool names and decisions only
+```
+
+`within` takes a folder or a list of folders. The path is resolved before the check, so `docs/../private/pay.csv` is caught. Symlinks inside the folder aren't followed; use the server's own allowed-folders setting for that too.
+
+Keys under `lock` and `limit` can be patterns too (`"github_*"`). The config is read from `--config`, then `$MCP_SCOPE_CONFIG`, then `./mcp-scope.yaml`. A typo in the config stops it from starting and says which key is wrong.
+
+See [`examples/`](examples/) for a working config.
+
+## What the agent sees
+
+- **Hidden tools** aren't listed. Calling one anyway returns an error.
+- **Locked arguments** are removed from the tool's schema, so the agent doesn't know they exist. They're filled in on every call. If the agent sends its own value, yours wins and the log notes it.
+- **Limits** are written into the schema (`maximum`, `enum`, `pattern`), so a well-behaved agent stays inside them. A call that breaks one comes back as an error that says what to fix, like `row_limit must be at most 500 (got 10000)`.
+- **Approval tools** say in their description that a person has to approve each call.
+
+## Approval
+
+Approval uses MCP elicitation: the client shows the person the tool and the exact arguments and asks for a yes. Anything but a yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
+
+If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
+
+## The log
+
+One JSON line per call:
+
+```json
+{"ts":"2026-12-15T17:09:34.882Z","tool":"read_text_file","decision":"rejected","reasons":["head must be at most 200 (got 5000)"],"args":{"path":"/Users/you/project/docs/plan.txt","head":5000}}
+```
+
+`decision` is one of `allowed`, `approved`, `blocked` (hidden tool), `rejected` (broke a limit or missing arguments), `declined` (a person said no) or `unapproved` (the client couldn't ask). Allowed calls also get `ms`, `is_error`, `result_chars` and `overridden` when a lock replaced the agent's value.
+
+Arguments named like `*token*`, `*secret*`, `*password*`, `*api_key*`, `authorization` or `cookie` are logged as `[redacted]`, at any depth.
+
+## What it doesn't do (yet)
+
+- Only servers started as a local command (stdio). Remote HTTP servers aren't supported yet.
+- Only tools. Resources and prompts from the server aren't passed through.
+- Token counts are an estimate (characters / 4), good for comparing before and after.
+- It isn't a sandbox. It controls what goes through MCP, not what the server process can do on its own.
+
+## Development
+
+```
+npm install
+npm test
+```
+
+Tests run the scope against a small fixture server over real stdio, including approvals with a client that says yes, says no, or can't ask.
+
+## License
+
+MIT. Made by [Sam B Studio](https://sambstudio.com).
