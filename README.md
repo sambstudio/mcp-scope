@@ -2,6 +2,7 @@
 
 [![test](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml/badge.svg)](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@sambstudio/mcp-scope)](https://www.npmjs.com/package/@sambstudio/mcp-scope)
+[![sambstudio/mcp-scope MCP server](https://glama.ai/mcp/servers/sambstudio/mcp-scope/badges/score.svg)](https://glama.ai/mcp/servers/sambstudio/mcp-scope)
 
 Put a scope in front of any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.
 
