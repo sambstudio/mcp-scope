@@ -1,0 +1,43 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sambstudio/mcp-scope",
+  "title": "mcp-scope",
+  "description": "Proxy for any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.",
+  "repository": {
+    "url": "https://github.com/sambstudio/mcp-scope",
+    "source": "github"
+  },
+  "websiteUrl": "https://sambstudio.com/oss/mcp-scope/",
+  "version": "0.1.2",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "@sambstudio/mcp-scope",
+      "version": "0.1.2",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "named",
+          "name": "--config",
+          "description": "Path to your mcp-scope.yaml. Write one with: npx @sambstudio/mcp-scope init -- <server command>",
+          "format": "filepath",
+          "isRequired": true
+        },
+        {
+          "type": "positional",
+          "value": "--",
+          "description": "Separates mcp-scope's flags from the server command."
+        },
+        {
+          "type": "positional",
+          "valueHint": "server_command",
+          "description": "The MCP server command to put the scope in front of, one word per argument, e.g. npx -y @modelcontextprotocol/server-filesystem /path",
+          "isRequired": true,
+          "isRepeated": true
+        }
+      ]
+    }
+  ]
+}
