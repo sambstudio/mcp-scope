@@ -3,11 +3,17 @@
 [![test](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml/badge.svg)](https://github.com/sambstudio/mcp-scope/actions/workflows/test.yml)
 [![npm](https://img.shields.io/npm/v/@sambstudio/mcp-scope)](https://www.npmjs.com/package/@sambstudio/mcp-scope)
 
-Put a scope in front of any MCP server. The agent sees only the tools you pick, can't change the arguments you fix, stays inside your limits, waits for a person on the calls you choose, and every call goes in a log.
-
-No changes to the server or the client. It's one config file and one extra word in front of the server command.
+Put a scope in front of any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.
 
 ![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
+
+See what a server sends your model on every turn:
+
+```
+npx @sambstudio/mcp-scope inspect -- npx -y @modelcontextprotocol/server-filesystem .
+```
+
+The agent sees only the tools you pick, can't change the arguments you fix, stays inside your limits, waits for a person on the calls you choose, and every call goes in a log. No changes to the server or the client. It's one config file and one extra word in front of the server command.
 
 **Watch the 60-second demo:** a planted note in a doc tells an agent to copy a salary file into shared docs. Straight to the server, it works. Through mcp-scope, it doesn't. [sambstudio.com/oss/mcp-scope](https://sambstudio.com/oss/mcp-scope/)
 
