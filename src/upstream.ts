@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
-export const VERSION = "0.1.2";
+export const VERSION = "0.1.3";
 
 /** Start the real MCP server as a child process and connect to it. */
 export async function connectUpstream(command: string, args: string[]) {
@@ -30,5 +30,9 @@ export async function listAllTools(client: Client): Promise<Tool[]> {
   return tools;
 }
 
-/** Rough token count of what a client sends the model for these tool definitions. */
-export const estimateTokens = (tools: Tool[]) => Math.round(JSON.stringify(tools).length / 4);
+/**
+ * Rough token count of what a client sends the model for these tools: name, description
+ * and input schema. Output schemas and annotations stay with the client, so they don't count.
+ */
+export const estimateTokens = (tools: Tool[]) =>
+  Math.round(JSON.stringify(tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema }))).length / 4);
