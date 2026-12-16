@@ -88,7 +88,7 @@ log:
 
 Keys under `lock` and `limit` can be patterns too (`"github_*"`). The config is read from `--config`, then `$MCP_SCOPE_CONFIG`, then `./mcp-scope.yaml`. A typo in the config stops it from starting and says which key is wrong.
 
-See [`examples/`](examples/) for a working config.
+See [`examples/`](examples/) for working configs: a project folder with approval, and [mcp-atlassian scoped to one Jira project](examples/mcp-atlassian.yaml), tested against the server.
 
 ## What the agent sees
 

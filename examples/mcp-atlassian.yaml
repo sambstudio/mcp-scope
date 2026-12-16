@@ -1,0 +1,35 @@
+# mcp-atlassian, scoped to one Jira project (ENG) and one Confluence space (DOCS).
+# Server: uvx mcp-atlassian   (Jira and Confluence URLs and tokens come from your environment)
+#
+# Written after the December 2026 advisories for mcp-atlassian (path traversal past
+# JIRA_PROJECTS_FILTER / CONFLUENCE_SPACES_FILTER, empty-argument bypass, attachment
+# download sending the token off-origin). Update the server first: those are fixed in
+# 0.24.5. This config is the second layer: checks that sit outside the server's own code.
+#
+# Tested 2026-12-16 against mcp-atlassian 0.24.9 (98 tools): the agent sees 5.
+# Refused before the server sees them: a ../ issue key, an issue from another project,
+# an empty key, a ../ page id, a page in another space. The download tools aren't listed.
+# The comment waits for a person.
+#
+# Known gaps: a numeric page_id from another space passes when no space_key is given
+# (the page id alone doesn't say which space it's in). Nothing here touches the
+# server's own HTTP/SSE endpoints; only the update fixes those.
+
+tools:
+  allow: [jira_get_issue, jira_get_project_issues, jira_add_comment, confluence_get_page, confluence_search]
+
+lock:
+  jira_get_project_issues: { project_key: ENG }
+  confluence_search: { spaces_filter: DOCS }
+
+limit:
+  jira_get_issue: { issue_key: { pattern: "^ENG-[0-9]+$" } }
+  jira_add_comment: { issue_key: { pattern: "^ENG-[0-9]+$" } }
+  confluence_get_page:
+    page_id: { pattern: "^[0-9]+$" }
+    space_key: { enum: [DOCS] }
+
+approve: [jira_add_comment]
+
+log:
+  file: ./calls.jsonl
