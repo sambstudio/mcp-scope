@@ -240,7 +240,7 @@ test("finds Claude Code, names its single-project servers, and picks one app or 
   assert.equal(read(cc).mcpServers.one.type, "stdio");
   assert.deepEqual(read(cc).mcpServers.two, good());
   assert.deepEqual(read(cursor).mcpServers.issues, good());
-  assert.match(said(), /NOT covered: 1 server set up for one project only/);
+  assert.match(said(), /NOT covered: 1 local server set up for one project only/);
   lines = [];
   assert.equal((await install(opts({ servers: ["nope"] }))).problems, 1);
   assert.match(said(), /No server called "nope"/);
@@ -256,6 +256,73 @@ test("--file works on another settings file, and odd server names get safe file 
   assert.match(said(), /uninstall --file/);
   uninstall(opts({ file: f }));
   assert.deepEqual(read(f).mcpServers, { "../../evil name": good(), "": good() });
+});
+
+const remote = { type: "http", url: "https://example.com/mcp" };
+/** Run from a folder of its own, so the files in the current folder are the test's. */
+async function from(files, fn) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "mcp-scope-cwd-")));
+  for (const [name, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, name)), { recursive: true });
+    writeFileSync(join(dir, name), text);
+  }
+  const was = process.cwd();
+  process.chdir(dir);
+  try {
+    return await fn();
+  } finally {
+    process.chdir(was);
+  }
+}
+
+test("with only remote servers, it says nothing is protected and why", async () => {
+  mkdirSync(join(home, "Library", "Application Support", "Claude"), { recursive: true });
+  mkdirSync(join(home, ".config", "Claude"), { recursive: true });
+  const desktop = process.platform === "darwin" ? "Library/Application Support" : ".config";
+  writeFileSync(join(home, desktop, "Claude", "claude_desktop_config.json"), "{}");
+  writeFileSync(join(home, ".claude.json"), JSON.stringify({ projects: { "/p": { mcpServers: { x: remote } }, "/q": {} } }));
+  const r = await from({ ".mcp.json": settings({ mail: remote }) }, () => install(opts()));
+  assert.deepEqual(r, { changed: 0, problems: 0 });
+  assert.match(said(), /Claude Desktop\n {2}No servers here\./);
+  assert.match(said(), /Claude Code\n {2}No servers that work in every project\./);
+  assert.match(said(), /NOT covered: 1 remote server set up for one project only\./);
+  assert.match(said(), /This folder\n {2}mail: NOT covered\. It runs on a remote server/);
+  assert.match(said(), /Nothing is protected\. mcp-scope covers servers that run on this computer, and I didn't find any\./);
+  assert.doesNotMatch(said(), /Nothing needed changing/);
+});
+
+test("a local server in this folder's settings is named, with the command to cover it", async () => {
+  writeFileSync(cursor, settings({}));
+  const text = settings({ db: good() });
+  await from({ ".mcp.json": text, ".cursor/mcp.json": "{ not json" }, async () => {
+    await install(opts());
+    assert.equal(readFileSync(".mcp.json", "utf8"), text);
+  });
+  assert.match(said(), /db: NOT covered\. It's set up for this folder only\. To cover it: npx @sambstudio\/mcp-scope install --file \.mcp\.json/);
+  assert.match(said(), /Nothing is protected\. The local servers I found are listed above, with why\./);
+});
+
+test("the last line tells apart already protected, protected by hand, and failed", async () => {
+  await from({}, async () => {
+    writeFileSync(cursor, settings({ issues: good() }));
+    await install(opts());
+    lines = [];
+    await install(opts());
+    assert.match(said(), /Already set up: 1 server behind mcp-scope\. Nothing needed changing\.$/);
+    lines = [];
+    await install(opts({ dryRun: true }));
+    assert.match(said(), /Already set up: 1 server/);
+
+    writeFileSync(cursor, settings({ mine: { command: "npx", args: ["@sambstudio/mcp-scope", "--", node, fixture] } }));
+    lines = [];
+    await install(opts());
+    assert.match(said(), /Already set up: 1 server behind mcp-scope\./);
+
+    writeFileSync(cursor, settings({ broken: { command: node, args: ["-e", "process.exit(1)"] } }));
+    lines = [];
+    await install(opts());
+    assert.match(said(), /Nothing is protected\. The local servers I found are listed above, with why\./);
+  });
 });
 
 test("the command line: install, then uninstall, and a clear message with no apps", () => {

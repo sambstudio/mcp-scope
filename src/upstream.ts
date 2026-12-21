@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 
 type StartOptions = { env?: Record<string, string>; cwd?: string; quiet?: boolean; timeoutMs?: number };
 

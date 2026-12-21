@@ -56,7 +56,7 @@ npx @sambstudio/mcp-scope uninstall
 Before you rely on it:
 
 - **If your app can't show the question, the call is refused.** Those tools won't work there until you take them off the `approve` list in the rules file.
-- **Remote servers aren't covered**, and neither are Claude Code servers set up for a single project, or connectors and extensions added inside Claude Desktop. Install names the first two when it finds them.
+- **Remote servers aren't covered**, and neither are Claude Code servers set up for a single project, or connectors and extensions added inside Claude Desktop. Install names the first two when it finds them, and any in the folder you run it from.
 - **Reading or not is judged from the tool's name and the server's own label.** Look over the rules file. A tool that only reads the web can still send something out in the address it opens.
 - **Tools a server adds later stay hidden** until you add them to the rules file.
 - It starts each server briefly to read its tools, and leaves alone any that don't start.

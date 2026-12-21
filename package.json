@@ -1,6 +1,6 @@
 {
   "name": "@sambstudio/mcp-scope",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "mcpName": "io.github.sambstudio/mcp-scope",
   "description": "Put a scope in front of any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.",
   "type": "module",

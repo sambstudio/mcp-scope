@@ -126,6 +126,9 @@ type Local = Obj & { command: string; args?: string[] };
 const isLocal = (e: unknown): e is Local =>
   isObj(e) && typeof e.command === "string" && (e.args === undefined || isStrings(e.args));
 
+const isRemote = (e: unknown) => isObj(e) && !("command" in e) && ("url" in e || "serverUrl" in e);
+const REMOTE = "NOT covered. It runs on a remote server, and mcp-scope only covers ones that run on this computer.";
+
 /** The part before "--" that starts mcp-scope, when this entry was written by install. */
 function installed(e: Local): { rules: string; rest: string[] } | undefined {
   const args = e.args ?? [];
@@ -217,6 +220,31 @@ function wrongPlatform() {
     throw new Error("install isn't tested on Windows yet. Follow the manual steps in the README");
 }
 
+/** Settings files in the current folder. They're often shared through git, so install names them and leaves them alone. */
+function here(o: InstallOptions, out: (l: string) => void): number {
+  let locals = 0;
+  const lines: string[] = [];
+  for (const file of [".mcp.json", join(".cursor", "mcp.json")]) {
+    if (resolve(file) === join(homedir(), ".cursor", "mcp.json")) continue;
+    let servers: unknown;
+    try {
+      servers = (JSON.parse(readFileSync(file, "utf8")) as Obj | null)?.mcpServers;
+    } catch {
+      continue;
+    }
+    for (const [name, e] of Object.entries(isObj(servers) ? servers : {})) {
+      if (o.servers?.length) continue;
+      if (isRemote(e)) lines.push(`  ${plain(name)}: ${REMOTE}`);
+      else if (isLocal(e) && !mentionsScope(e) && !installed(e)) {
+        locals++;
+        lines.push(`  ${plain(name)}: NOT covered. It's set up for this folder only. To cover it: npx ${PACKAGE} install --file ${file}`);
+      }
+    }
+  }
+  if (lines.length) [`This folder`, ...lines, ""].forEach(out);
+  return locals;
+}
+
 /** Put mcp-scope in front of the local servers already set up in this person's apps. */
 export async function install(o: InstallOptions = {}): Promise<{ changed: number; problems: number }> {
   wrongPlatform();
@@ -225,6 +253,9 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
   let changed = 0;
   let problems = 0;
   let asksSomewhere = false;
+  let covered = 0; // already behind mcp-scope, by install or by hand
+  let would = 0;
+  let locals = 0;
   const seen = new Set<string>();
   const apps = findApps(o);
   const found = apps.filter((a) => existsSync(a.file));
@@ -243,22 +274,22 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
 
     const changes = new Map<string, { from: unknown; to: Obj }>();
     const servers = Object.entries(isObj(data.mcpServers) ? data.mcpServers : {});
-    if (!servers.length) out("  No servers set up for every project.");
+    if (!servers.length) out(app.id === "claude-code" ? "  No servers that work in every project." : "  No servers here.");
     for (const [name, entry] of servers) {
       if (o.servers?.length && !o.servers.includes(name)) continue;
       seen.add(name);
       if (!isLocal(entry)) {
-        say(name, isObj(entry) && ("url" in entry || "serverUrl" in entry)
-          ? "NOT covered. It runs on a remote server, and mcp-scope only covers ones that run on this computer."
-          : "left alone. I don't know this kind of entry.");
+        say(name, isRemote(entry) ? REMOTE : "left alone. I don't know this kind of entry.");
         continue;
       }
+      locals++;
       if (entry.disabled === true) {
         say(name, "left alone. It's turned off.");
         continue;
       }
       const old = installed(entry);
       if (!old && mentionsScope(entry)) {
+        covered++;
         say(name, "left alone. You already set up mcp-scope for it yourself.");
         continue;
       }
@@ -292,6 +323,8 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
             throw new Error("it didn't show the same tools behind mcp-scope");
           if (!isDeepStrictEqual(entry, next)) changes.set(name, { from: entry, to: next });
         }
+        if (old) covered++;
+        else would++;
 
         const parts = [`${count(tools.length, "tool")}.`];
         if (shown.length > asks.length) parts.push(`${shown.length - asks.length} only read, and run as before.`);
@@ -312,9 +345,16 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
       }
     }
 
-    const single = Object.values(isObj(data.projects) ? data.projects : {}).reduce<number>(
-      (n, p) => n + (isObj(p) && isObj(p.mcpServers) ? Object.keys(p.mcpServers).length : 0), 0);
-    if (single) out(`  NOT covered: ${count(single, "server")} set up for one project only. Install doesn't change those.`);
+    const single = Object.values(isObj(data.projects) ? data.projects : {}).flatMap((p) =>
+      isObj(p) && isObj(p.mcpServers) ? Object.values(p.mcpServers) : [],
+    );
+    const singleRemote = single.filter(isRemote).length;
+    const singleLocal = single.length - singleRemote;
+    locals += singleLocal;
+    if (single.length) {
+      const kinds = [singleLocal && count(singleLocal, "local server"), singleRemote && count(singleRemote, "remote server")];
+      out(`  NOT covered: ${kinds.filter(Boolean).join(" and ")} set up for one project only.`);
+    }
 
     if (changes.size) {
       try {
@@ -334,6 +374,8 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
     out("");
   }
 
+  if (!o.file) locals += here(o, out);
+
   for (const s of o.servers ?? [])
     if (!seen.has(s)) {
       problems++;
@@ -345,11 +387,16 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
     return { changed, problems: problems + 1 };
   }
   if (asksSomewhere) out("If your app can't show the question, a call that needs your yes is refused. It never runs unasked.");
-  if (o.dryRun) out("Nothing was changed. Run it again without --dry-run to do it.");
+  if (o.dryRun && would) out("Nothing was changed. Run it again without --dry-run to do it.");
   else if (changed) {
     out(`Done: ${count(changed, "server")} behind mcp-scope. Restart the app to use it.`);
     out(`Undo: npx ${PACKAGE} uninstall${o.file ? ` --file ${JSON.stringify(o.file)}` : ""}`);
-  } else out("Nothing needed changing.");
+  } else if (covered) out(`Already set up: ${count(covered, "server")} behind mcp-scope. Nothing needed changing.`);
+  else if (locals) out("Nothing is protected. The local servers I found are listed above, with why.");
+  else {
+    out("Nothing is protected. mcp-scope covers servers that run on this computer, and I didn't find any.");
+    out("If you add one later, run this again.");
+  }
   return { changed, problems };
 }
 
