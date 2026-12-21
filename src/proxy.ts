@@ -10,7 +10,7 @@ import {
 import type { ScopeConfig } from "./config.js";
 import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
 import { Policy } from "./policy.js";
-import { connectUpstream, listAllTools, VERSION } from "./upstream.js";
+import { connectUpstream, disconnect, listAllTools, sessionLost, VERSION, type Target } from "./upstream.js";
 
 const say = (msg: string) => process.stderr.write(`[mcp-scope] ${msg}\n`);
 
@@ -19,12 +19,47 @@ const refuse = (text: string): CallToolResult => ({
   isError: true,
 });
 
-export async function runProxy(config: ScopeConfig, command: string, args: string[]) {
+export async function runProxy(config: ScopeConfig, target: Target) {
   const policy = new Policy(config);
   const log = new CallLog(config.log);
   const timeout = Number(process.env.MCP_SCOPE_TIMEOUT_MS ?? 300_000);
 
-  const upstream = await connectUpstream(command, args);
+  let upstream = await connectUpstream(target);
+  let closing = false;
+  let again: Promise<void> | undefined;
+
+  const watch = (c: typeof upstream) => {
+    c.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+      await server.sendToolListChanged();
+    });
+    c.onclose = () => {
+      if (closing || c !== upstream) return;
+      say("upstream server exited");
+      process.exit(0);
+    };
+  };
+
+  /** Ask the server something. If it forgot the session, it didn't act on the request, so connect again and ask once more. */
+  const ask = async <T>(what: (c: typeof upstream) => Promise<T>): Promise<T> => {
+    const used = upstream;
+    try {
+      return await what(used);
+    } catch (err) {
+      if (!("url" in target) || !sessionLost(err)) throw err;
+      if (used === upstream) {
+        again ??= (async () => {
+          const fresh = await connectUpstream(target);
+          upstream = fresh;
+          watch(fresh);
+          await used.close().catch(() => {});
+          say("the server lost the session, connected again");
+        })().finally(() => (again = undefined));
+        await again;
+      }
+      return what(upstream);
+    }
+  };
+
   const info = upstream.getServerVersion();
 
   const server = new Server(
@@ -39,7 +74,7 @@ export async function runProxy(config: ScopeConfig, command: string, args: strin
   const shownTools = new Map<string, Tool>();
   const refresh = async () => {
     shownTools.clear();
-    for (const t of await listAllTools(upstream)) {
+    for (const t of await ask(listAllTools)) {
       if (policy.isAllowed(t.name)) shownTools.set(t.name, policy.present(t));
     }
     return [...shownTools.values()];
@@ -101,11 +136,13 @@ export async function runProxy(config: ScopeConfig, command: string, args: strin
 
     const started = Date.now();
     try {
-      const result = (await upstream.callTool({ name: tool, arguments: checked.args }, undefined, {
-        signal: extra.signal,
-        timeout,
-        resetTimeoutOnProgress: true,
-      })) as CallToolResult;
+      const result = (await ask((c) =>
+        c.callTool({ name: tool, arguments: checked.args }, undefined, {
+          signal: extra.signal,
+          timeout,
+          resetTimeoutOnProgress: true,
+        }),
+      )) as CallToolResult;
       log.write({
         tool,
         decision,
@@ -122,18 +159,13 @@ export async function runProxy(config: ScopeConfig, command: string, args: strin
     }
   });
 
-  upstream.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
-    await server.sendToolListChanged();
-  });
-
   const shutdown = async () => {
-    await upstream.close().catch(() => {});
+    if (closing) return;
+    closing = true;
+    await disconnect(upstream);
     process.exit(0);
   };
-  upstream.onclose = () => {
-    say("upstream server exited");
-    process.exit(0);
-  };
+  watch(upstream);
   server.onclose = () => void shutdown();
   // The client closing our stdin means it's done with us.
   process.stdin.on("end", () => void shutdown());
@@ -141,6 +173,6 @@ export async function runProxy(config: ScopeConfig, command: string, args: strin
   process.on("SIGTERM", () => void shutdown());
 
   await server.connect(new StdioServerTransport());
-  const all = await listAllTools(upstream);
-  say(`serving ${(await refresh()).length} of ${all.length} tools from ${info?.name ?? command}`);
+  const all = await ask(listAllTools);
+  say(`serving ${(await refresh()).length} of ${all.length} tools from ${info?.name ?? "the server"}`);
 }

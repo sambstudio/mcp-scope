@@ -63,14 +63,14 @@ test("a tool's name or description can't add rules to the file", () => {
 });
 
 test("install wraps local servers, and uninstall puts the file back exactly", async () => {
-  const before = settings({ issues: { ...good(), env: { API_TOKEN: "t0ken" } }, web: { url: "https://example.com/mcp" } }, { theme: "dark" });
+  const before = settings({ issues: { ...good(), env: { API_TOKEN: "t0ken" } }, web: { url: "https://example.com/mcp", type: "sse" } }, { theme: "dark" });
   writeFileSync(cursor, before, { mode: 0o600 });
   const r = await install(opts());
   assert.deepEqual(r, { changed: 1, problems: 0 });
 
   const now = read(cursor);
   assert.equal(now.theme, "dark");
-  assert.deepEqual(now.mcpServers.web, { url: "https://example.com/mcp" });
+  assert.deepEqual(now.mcpServers.web, { url: "https://example.com/mcp", type: "sse" });
   const rules = join(home, ".mcp-scope", "cursor", "issues.yaml");
   assert.deepEqual(now.mcpServers.issues, { command: node, args: [cli, "--config", rules, "--", node, fixture], env: { API_TOKEN: "t0ken" } });
   assert.equal(statSync(cursor).mode & 0o777, 0o600);
@@ -240,7 +240,7 @@ test("finds Claude Code, names its single-project servers, and picks one app or 
   assert.equal(read(cc).mcpServers.one.type, "stdio");
   assert.deepEqual(read(cc).mcpServers.two, good());
   assert.deepEqual(read(cursor).mcpServers.issues, good());
-  assert.match(said(), /NOT covered: 1 local server set up for one project only/);
+  assert.match(said(), /NOT covered: 1 server set up for one project only/);
   lines = [];
   assert.equal((await install(opts({ servers: ["nope"] }))).problems, 1);
   assert.match(said(), /No server called "nope"/);
@@ -258,7 +258,7 @@ test("--file works on another settings file, and odd server names get safe file 
   assert.deepEqual(read(f).mcpServers, { "../../evil name": good(), "": good() });
 });
 
-const remote = { type: "http", url: "https://example.com/mcp" };
+const remote = { type: "http", url: "https://example.com/mcp", oauth: { clientId: "x" } }; // never contacted
 /** Run from a folder of its own, so the files in the current folder are the test's. */
 async function from(files, fn) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "mcp-scope-cwd-")));
@@ -275,7 +275,7 @@ async function from(files, fn) {
   }
 }
 
-test("with only remote servers, it says nothing is protected and why", async () => {
+test("with only servers that need a sign-in, it says nothing is protected and why", async () => {
   mkdirSync(join(home, "Library", "Application Support", "Claude"), { recursive: true });
   mkdirSync(join(home, ".config", "Claude"), { recursive: true });
   const desktop = process.platform === "darwin" ? "Library/Application Support" : ".config";
@@ -285,9 +285,9 @@ test("with only remote servers, it says nothing is protected and why", async () 
   assert.deepEqual(r, { changed: 0, problems: 0 });
   assert.match(said(), /Claude Desktop\n {2}No servers here\./);
   assert.match(said(), /Claude Code\n {2}No servers that work in every project\./);
-  assert.match(said(), /NOT covered: 1 remote server set up for one project only\./);
-  assert.match(said(), /This folder\n {2}mail: NOT covered\. It runs on a remote server/);
-  assert.match(said(), /Nothing is protected\. mcp-scope covers servers that run on this computer, and I didn't find any\./);
+  assert.match(said(), /NOT covered: 1 server set up for one project only\./);
+  assert.match(said(), /This folder\n {2}mail: NOT covered\. It needs a sign-in/);
+  assert.match(said(), /Nothing is protected\. The servers I found are listed above, with why\./);
   assert.doesNotMatch(said(), /Nothing needed changing/);
 });
 
@@ -299,7 +299,7 @@ test("a local server in this folder's settings is named, with the command to cov
     assert.equal(readFileSync(".mcp.json", "utf8"), text);
   });
   assert.match(said(), /db: NOT covered\. It's set up for this folder only\. To cover it: npx @sambstudio\/mcp-scope install --file \.mcp\.json/);
-  assert.match(said(), /Nothing is protected\. The local servers I found are listed above, with why\./);
+  assert.match(said(), /Nothing is protected\. The servers I found are listed above, with why\./);
 });
 
 test("the last line tells apart already protected, protected by hand, and failed", async () => {
@@ -321,7 +321,7 @@ test("the last line tells apart already protected, protected by hand, and failed
     writeFileSync(cursor, settings({ broken: { command: node, args: ["-e", "process.exit(1)"] } }));
     lines = [];
     await install(opts());
-    assert.match(said(), /Nothing is protected\. The local servers I found are listed above, with why\./);
+    assert.match(said(), /Nothing is protected\. The servers I found are listed above, with why\./);
   });
 });
 

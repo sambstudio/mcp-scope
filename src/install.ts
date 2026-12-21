@@ -18,7 +18,7 @@ import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { readingTools } from "./classify.js";
 import { loadConfig } from "./config.js";
 import { Policy } from "./policy.js";
-import { connectUpstream, listAllTools, VERSION } from "./upstream.js";
+import { connectUpstream, disconnect, fill, listAllTools, SignInNeeded, VERSION } from "./upstream.js";
 
 const PACKAGE = "@sambstudio/mcp-scope";
 const APPS = ["claude-desktop", "claude-code", "cursor"] as const;
@@ -126,58 +126,87 @@ type Local = Obj & { command: string; args?: string[] };
 const isLocal = (e: unknown): e is Local =>
   isObj(e) && typeof e.command === "string" && (e.args === undefined || isStrings(e.args));
 
-const isRemote = (e: unknown) => isObj(e) && !("command" in e) && ("url" in e || "serverUrl" in e);
-const REMOTE = "NOT covered. It runs on a remote server, and mcp-scope only covers ones that run on this computer.";
+type Remote = Obj & { url: string; headers?: Record<string, string> };
+const isHeaders = (v: unknown): v is Record<string, string> => isObj(v) && Object.values(v).every((x) => typeof x === "string");
+const HTTP = [undefined, "http", "streamable-http", "streamableHttp"];
+/** A server at an address, reached the current way (streamable HTTP). */
+const isRemote = (e: unknown): e is Remote =>
+  isObj(e) && !("command" in e) && typeof e.url === "string" && HTTP.includes(e.type as string | undefined) &&
+  (e.headers === undefined || isHeaders(e.headers));
+/** These sign in through a browser, and the app keeps the sign-in. mcp-scope can't use it. */
+const signsIn = (e: Obj) => "oauth" in e || "auth" in e || "headersHelper" in e;
+const SIGN_IN = "NOT covered. It needs a sign-in, and mcp-scope can't do that for you yet.";
+type Entry = Local | Remote;
 
-/** The part before "--" that starts mcp-scope, when this entry was written by install. */
-function installed(e: Local): { rules: string; rest: string[] } | undefined {
+/** What install keeps in the environment for a server at an address: the entry as it was. */
+export function readRemote(text: unknown): Remote | undefined {
+  if (typeof text !== "string") return undefined;
+  try {
+    const e: unknown = JSON.parse(text);
+    return isRemote(e) ? e : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** An entry install wrote: where its rules are, and the entry as it was before. */
+function installed(e: Local): { rules: string; original: Entry } | undefined {
   const args = e.args ?? [];
   const dash = args.indexOf("--");
-  const c = args.indexOf("--config");
-  if (dash < 1 || c === -1 || c + 1 >= dash || dash + 1 >= args.length) return undefined;
-  const rules = args[c + 1];
-  return rules.startsWith(scopeDir() + sep) ? { rules, rest: args.slice(dash + 1) } : undefined;
+  const own = dash === -1 ? args : args.slice(0, dash);
+  const rules = own[own.indexOf("--config") + 1];
+  if (!own.includes("--config") || !rules?.startsWith(scopeDir() + sep)) return undefined;
+  if (own.includes("--remote")) {
+    const was = readRemote(isObj(e.env) ? e.env.MCP_SCOPE_REMOTE : undefined);
+    if (!was) return undefined;
+    const { type: _t, command: _c, args: _a, env: _e, ...since } = e;
+    return { rules, original: { ...was, ...since } };
+  }
+  const rest = args.slice(dash + 1);
+  if (dash === -1 || !rest.length) return undefined;
+  const { args: _, ...other } = e;
+  return { rules, original: rest.length > 1 ? { ...e, command: rest[0], args: rest.slice(1) } : ({ ...other, command: rest[0] } as Local) };
 }
 
 /** Already behind mcp-scope by hand: run by name, by package, or from its own cli.js. */
 const mentionsScope = (e: Local) =>
   [e.command, ...(e.args ?? [])].some((a) => /^@sambstudio\/mcp-scope(@|$)|(^|\/)mcp-scope$|\/mcp-scope\/dist\/cli\.js$/.test(a));
 
-function selfCommand(e: Local): string[] {
+function selfCommand(e: Entry): string[] {
   const here = fileURLToPath(import.meta.url);
   // From a clone, use the clone. From npm, use this exact version, so nothing changes until install runs again.
   if (!here.includes(`${sep}node_modules${sep}`)) return [process.execPath, join(dirname(here), "cli.js")];
-  return [/(^|\/)npx$/.test(e.command) ? e.command : "npx", "-y", `${PACKAGE}@${VERSION}`];
+  return [isLocal(e) && /(^|\/)npx$/.test(e.command) ? e.command : "npx", "-y", `${PACKAGE}@${VERSION}`];
 }
 
-function wrap(e: Local, rules: string, self: string[]): Local {
-  return { ...e, command: self[0], args: [...self.slice(1), "--config", rules, "--", e.command, ...(e.args ?? [])] };
+function wrap(e: Entry, rules: string, self: string[]): Local {
+  if (isLocal(e))
+    return { ...e, command: self[0], args: [...self.slice(1), "--config", rules, "--", e.command, ...(e.args ?? [])] };
+  const { type, url: _u, headers: _h, ...other } = e;
+  return {
+    ...(type === undefined ? {} : { type: "stdio" }),
+    command: self[0],
+    args: [...self.slice(1), "--config", rules, "--remote"],
+    env: { MCP_SCOPE_REMOTE: JSON.stringify(e) },
+    ...other,
+  };
 }
 
-function unwrap(e: Local, rest: string[]): Local {
-  const { args: _, ...other } = e;
-  const back = { ...e, command: rest[0], args: rest.slice(1) };
-  return rest.length > 1 ? back : ({ ...other, command: rest[0] } as Local);
-}
-
-/** Fill in ${VAR} the way the apps do, only for starting the server here. The saved entry keeps the variable. */
-function fill(s: string): string {
-  return s.replace(/\$\{(?:env:)?([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g, (whole, name: string, fallback?: string) => {
-    const v = name === "userHome" ? homedir() : (process.env[name] ?? fallback);
-    if (v === undefined) throw new Error(`it uses ${whole}, which isn't set here`);
-    return v;
-  });
-}
-
-async function toolsOf(e: Local, timeoutMs: number): Promise<Tool[]> {
+async function toolsOf(e: Entry, timeoutMs: number): Promise<Tool[]> {
   const env: Record<string, string> = {};
-  for (const [k, v] of Object.entries(isObj(e.env) ? e.env : {})) if (typeof v === "string") env[k] = fill(v);
+  if (isLocal(e))
+    for (const [k, v] of Object.entries(isObj(e.env) ? e.env : {}))
+      // Our own JSON keeps its variables: mcp-scope fills them in when it connects.
+      if (typeof v === "string") env[k] = k === "MCP_SCOPE_REMOTE" ? v : fill(v);
   const cwd = typeof e.cwd === "string" ? fill(e.cwd) : undefined;
-  const client = await connectUpstream(fill(e.command), (e.args ?? []).map(fill), { env, cwd, quiet: true, timeoutMs });
+  const target = isLocal(e)
+    ? { command: fill(e.command), args: (e.args ?? []).map(fill), env, cwd }
+    : { url: e.url, headers: e.headers };
+  const client = await connectUpstream(target, { quiet: true, timeoutMs });
   try {
     return await listAllTools(client);
   } finally {
-    await client.close().catch(() => {});
+    await disconnect(client);
   }
 }
 
@@ -222,7 +251,7 @@ function wrongPlatform() {
 
 /** Settings files in the current folder. They're often shared through git, so install names them and leaves them alone. */
 function here(o: InstallOptions, out: (l: string) => void): number {
-  let locals = 0;
+  let n = 0;
   const lines: string[] = [];
   for (const file of [".mcp.json", join(".cursor", "mcp.json")]) {
     if (resolve(file) === join(homedir(), ".cursor", "mcp.json")) continue;
@@ -234,18 +263,19 @@ function here(o: InstallOptions, out: (l: string) => void): number {
     }
     for (const [name, e] of Object.entries(isObj(servers) ? servers : {})) {
       if (o.servers?.length) continue;
-      if (isRemote(e)) lines.push(`  ${plain(name)}: ${REMOTE}`);
-      else if (isLocal(e) && !mentionsScope(e) && !installed(e)) {
-        locals++;
+      if (!isObj(e) || (isLocal(e) && (mentionsScope(e) || installed(e)))) continue;
+      n++;
+      if (signsIn(e)) lines.push(`  ${plain(name)}: ${SIGN_IN}`);
+      else if (isLocal(e) || isRemote(e)) {
         lines.push(`  ${plain(name)}: NOT covered. It's set up for this folder only. To cover it: npx ${PACKAGE} install --file ${file}`);
       }
     }
   }
   if (lines.length) [`This folder`, ...lines, ""].forEach(out);
-  return locals;
+  return n;
 }
 
-/** Put mcp-scope in front of the local servers already set up in this person's apps. */
+/** Put mcp-scope in front of the servers already set up in this person's apps. */
 export async function install(o: InstallOptions = {}): Promise<{ changed: number; problems: number }> {
   wrongPlatform();
   const out = o.out ?? ((l: string) => void process.stdout.write(l + "\n"));
@@ -255,7 +285,7 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
   let asksSomewhere = false;
   let covered = 0; // already behind mcp-scope, by install or by hand
   let would = 0;
-  let locals = 0;
+  let total = 0;
   const seen = new Set<string>();
   const apps = findApps(o);
   const found = apps.filter((a) => existsSync(a.file));
@@ -278,22 +308,26 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
     for (const [name, entry] of servers) {
       if (o.servers?.length && !o.servers.includes(name)) continue;
       seen.add(name);
-      if (!isLocal(entry)) {
-        say(name, isRemote(entry) ? REMOTE : "left alone. I don't know this kind of entry.");
+      total++;
+      if (!isLocal(entry) && !isRemote(entry)) {
+        say(name, isObj(entry) && "url" in entry ? "NOT covered. It connects in an older way (SSE) that mcp-scope doesn't speak." : "left alone. I don't know this kind of entry.");
         continue;
       }
-      locals++;
+      if (signsIn(entry)) {
+        say(name, SIGN_IN);
+        continue;
+      }
       if (entry.disabled === true) {
         say(name, "left alone. It's turned off.");
         continue;
       }
-      const old = installed(entry);
-      if (!old && mentionsScope(entry)) {
+      const old = isLocal(entry) ? installed(entry) : undefined;
+      if (!old && isLocal(entry) && mentionsScope(entry)) {
         covered++;
         say(name, "left alone. You already set up mcp-scope for it yourself.");
         continue;
       }
-      const original = old ? unwrap(entry, old.rest) : entry;
+      const original = old?.original ?? entry;
       const rules = old?.rules ?? rulesPath(app, name);
       const next = wrap(original, rules, o.self ?? selfCommand(original));
       const kept = existsSync(rules);
@@ -340,21 +374,20 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
         out(`    Rules: ${short(rules)}${o.dryRun && !kept ? " (not written yet)" : ""}`);
       } catch (e) {
         if (wrote) rmSync(rules, { force: true });
+        if (e instanceof SignInNeeded) {
+          say(name, SIGN_IN);
+          continue;
+        }
         problems++;
-        say(name, `left alone. I couldn't start it to see its tools: ${why(e)}.`);
+        say(name, `left alone. I couldn't ${isLocal(original) ? "start" : "reach"} it to see its tools: ${why(e)}.`);
       }
     }
 
     const single = Object.values(isObj(data.projects) ? data.projects : {}).flatMap((p) =>
       isObj(p) && isObj(p.mcpServers) ? Object.values(p.mcpServers) : [],
     );
-    const singleRemote = single.filter(isRemote).length;
-    const singleLocal = single.length - singleRemote;
-    locals += singleLocal;
-    if (single.length) {
-      const kinds = [singleLocal && count(singleLocal, "local server"), singleRemote && count(singleRemote, "remote server")];
-      out(`  NOT covered: ${kinds.filter(Boolean).join(" and ")} set up for one project only.`);
-    }
+    total += single.length;
+    if (single.length) out(`  NOT covered: ${count(single.length, "server")} set up for one project only.`);
 
     if (changes.size) {
       try {
@@ -374,7 +407,7 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
     out("");
   }
 
-  if (!o.file) locals += here(o, out);
+  if (!o.file) total += here(o, out);
 
   for (const s of o.servers ?? [])
     if (!seen.has(s)) {
@@ -392,9 +425,9 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
     out(`Done: ${count(changed, "server")} behind mcp-scope. Restart the app to use it.`);
     out(`Undo: npx ${PACKAGE} uninstall${o.file ? ` --file ${JSON.stringify(o.file)}` : ""}`);
   } else if (covered) out(`Already set up: ${count(covered, "server")} behind mcp-scope. Nothing needed changing.`);
-  else if (locals) out("Nothing is protected. The local servers I found are listed above, with why.");
+  else if (total) out("Nothing is protected. The servers I found are listed above, with why.");
   else {
-    out("Nothing is protected. mcp-scope covers servers that run on this computer, and I didn't find any.");
+    out("Nothing is protected. I didn't find any MCP servers.");
     out("If you add one later, run this again.");
   }
   return { changed, problems };
@@ -414,7 +447,7 @@ export function uninstall(o: InstallOptions = {}): { changed: number; problems: 
       for (const [name, entry] of Object.entries(isObj(data.mcpServers) ? data.mcpServers : {})) {
         if (o.servers?.length && !o.servers.includes(name)) continue;
         const ours = isLocal(entry) ? installed(entry) : undefined;
-        if (ours) changes.set(name, { from: entry, to: unwrap(entry as Local, ours.rest) });
+        if (ours) changes.set(name, { from: entry, to: ours.original });
       }
       if (!changes.size) continue;
       out(`${app.name}: ${o.dryRun ? "would put back" : "put back"} ${[...changes.keys()].map(plain).join(", ")}`);

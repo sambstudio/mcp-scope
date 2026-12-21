@@ -2,9 +2,9 @@
 import { relative } from "node:path";
 import { findConfig, loadConfig } from "./config.js";
 import { runInit, runInspect } from "./inspect.js";
-import { install, uninstall, type InstallOptions } from "./install.js";
+import { install, readRemote, uninstall, type InstallOptions } from "./install.js";
 import { runProxy } from "./proxy.js";
-import { VERSION } from "./upstream.js";
+import { VERSION, type Target } from "./upstream.js";
 
 const HELP = `mcp-scope ${VERSION}
 Put a scope in front of any MCP server: fewer tools, fixed arguments, approvals, a log.
@@ -23,11 +23,21 @@ By hand
   mcp-scope inspect [--config file] -- <server command>       show what the agent will see
   mcp-scope init -- <server command> > mcp-scope.yaml         write a starter config
 
+  For a server at an address, use --url instead of -- <server command>:
+  mcp-scope --config file --url http://localhost:7777/mcp [--header 'Authorization: Bearer \${TOKEN}']
+
 The config is read from --config, then $MCP_SCOPE_CONFIG, then ./mcp-scope.yaml.
 
 Example
   mcp-scope -- npx -y @modelcontextprotocol/server-everything
 `;
+
+/** Written by install. The address and its token stay in the environment, out of the process list. */
+function remoteTarget(): Target {
+  const t = readRemote(process.env.MCP_SCOPE_REMOTE);
+  if (!t) throw new Error("--remote needs MCP_SCOPE_REMOTE, which install writes");
+  return t;
+}
 
 function parse(argv: string[]) {
   const dash = argv.indexOf("--");
@@ -35,16 +45,31 @@ function parse(argv: string[]) {
   const server = dash === -1 ? [] : argv.slice(dash + 1);
   let cmd: "run" | "inspect" | "init" = "run";
   let config: string | undefined;
+  let url: string | undefined;
+  let remote = false;
+  const headers: Record<string, string> = {};
   for (let i = 0; i < own.length; i++) {
     const a = own[i];
     if (a === "inspect" || a === "init") cmd = a;
     else if (a === "--config" || a === "-c") config = own[++i];
     else if (a.startsWith("--config=")) config = a.slice(9);
+    else if (a === "--url") url = own[++i];
+    else if (a.startsWith("--url=")) url = a.slice(6);
+    else if (a === "--header" || a.startsWith("--header=")) {
+      const h = a === "--header" ? (own[++i] ?? "") : a.slice(9);
+      const at = h.indexOf(":");
+      if (at < 1) throw new Error("--header needs 'Name: value'");
+      headers[h.slice(0, at).trim()] = h.slice(at + 1).trim();
+    } else if (a === "--remote") remote = true;
     else if (a === "--help" || a === "-h") return { help: true as const };
     else if (a === "--version" || a === "-v") return { version: true as const };
     else throw new Error(`unknown option "${a}". Put the server command after --`);
   }
-  return { cmd, config, server };
+  if (remote) return { cmd, config, target: remoteTarget() };
+  if (url !== undefined && server.length) throw new Error("use either --url or a server command, not both");
+  if (url) return { cmd, config, target: { url, headers } as Target };
+  if (!server.length) return { cmd, config };
+  return { cmd, config, target: { command: server[0], args: server.slice(1) } as Target };
 }
 
 function parseInstall(argv: string[]): InstallOptions {
@@ -77,21 +102,25 @@ async function main() {
   const p = parse(process.argv.slice(2));
   if ("help" in p) return void process.stdout.write(HELP);
   if ("version" in p) return void process.stdout.write(VERSION + "\n");
-  if (!p.server.length) {
+  const { target } = p;
+  if (!target) {
     process.stderr.write(HELP);
     process.exit(2);
   }
-  const [command, ...args] = p.server;
-
-  if (p.cmd === "init") return runInit(command, args);
+  if (p.cmd === "init") return runInit(target);
 
   const path = findConfig(p.config);
   const config = loadConfig(path);
-  if (p.cmd === "inspect") return runInspect(config, command, args, path ? relative(process.cwd(), path) || path : undefined);
+  if (p.cmd === "inspect") return runInspect(config, target, path ? relative(process.cwd(), path) || path : undefined);
 
   if (!path) process.stderr.write("[mcp-scope] no config found: passing every tool through, logging nothing\n");
-  await runProxy(config, command, args);
+  await runProxy(config, target);
 }
+
+// "mcp-scope install | head" closes our output early. Finish the work quietly instead of crashing.
+process.stdout.on("error", (err: NodeJS.ErrnoException) => {
+  if (err.code !== "EPIPE") throw err;
+});
 
 main().catch((err) => {
   process.stderr.write(`mcp-scope: ${err instanceof Error ? err.message : String(err)}\n`);

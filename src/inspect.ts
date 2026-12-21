@@ -1,7 +1,9 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
 import { Policy } from "./policy.js";
-import { connectUpstream, estimateTokens, listAllTools } from "./upstream.js";
+import { connectUpstream, disconnect, estimateTokens, fill, listAllTools, type Target } from "./upstream.js";
+
+export const nameOf = (t: Target) => ("url" in t ? new URL(fill(t.url)).host : t.command);
 
 const n = (x: number) => x.toLocaleString("en-US");
 
@@ -74,25 +76,25 @@ export function starterConfig(tools: Tool[], label: string): string {
   return out.join("\n") + "\n";
 }
 
-export async function runInspect(config: ScopeConfig, command: string, args: string[], configPath?: string) {
-  const client = await connectUpstream(command, args);
+export async function runInspect(config: ScopeConfig, target: Target, configPath?: string) {
+  const client = await connectUpstream(target);
   try {
     const tools = await listAllTools(client);
     const info = client.getServerVersion();
-    const label = info ? `${info.name} ${info.version}` : command;
+    const label = info ? `${info.name} ${info.version}` : nameOf(target);
     process.stdout.write(report(tools, config, label, configPath) + "\n");
   } finally {
-    await client.close();
+    await disconnect(client);
   }
 }
 
-export async function runInit(command: string, args: string[]) {
-  const client = await connectUpstream(command, args);
+export async function runInit(target: Target) {
+  const client = await connectUpstream(target);
   try {
     const tools = await listAllTools(client);
     const info = client.getServerVersion();
-    process.stdout.write(starterConfig(tools, info ? `${info.name} ${info.version}` : command));
+    process.stdout.write(starterConfig(tools, info ? `${info.name} ${info.version}` : nameOf(target)));
   } finally {
-    await client.close();
+    await disconnect(client);
   }
 }

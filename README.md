@@ -56,10 +56,11 @@ npx @sambstudio/mcp-scope uninstall
 Before you rely on it:
 
 - **If your app can't show the question, the call is refused.** Those tools won't work there until you take them off the `approve` list in the rules file.
-- **Remote servers aren't covered**, and neither are Claude Code servers set up for a single project, or connectors and extensions added inside Claude Desktop. Install names the first two when it finds them, and any in the folder you run it from.
+- **Servers that need you to sign in aren't covered.** Ones on your computer are, and so are ones at an address, with no sign-in or with a token in your settings.
+- **Also not covered:** servers of the older kind (SSE), Claude Code servers set up for a single project, and connectors and extensions added inside Claude Desktop. Install names what it finds, except those last ones.
 - **Reading or not is judged from the tool's name and the server's own label.** Look over the rules file. A tool that only reads the web can still send something out in the address it opens.
 - **Tools a server adds later stay hidden** until you add them to the rules file.
-- It starts each server briefly to read its tools, and leaves alone any that don't start.
+- It starts or connects to each server briefly to read its tools, and leaves alone any that don't answer.
 - The backups hold whatever tokens were in your settings file. Only your user can read them.
 - macOS and Linux only for now. Tested with Claude Code; Claude Desktop and Cursor use the same settings format.
 
@@ -92,6 +93,14 @@ Before you rely on it:
      }
    }
    ```
+
+   For a server at an address, give the address instead of a command:
+
+   ```
+   npx @sambstudio/mcp-scope --config mcp-scope.yaml --url http://localhost:7777/mcp --header 'Authorization: Bearer ${BOARD_TOKEN}'
+   ```
+
+   Keep the token in a variable, in single quotes, so it stays out of the process list. `init` and `inspect` take `--url` and `--header` too.
 
    Everything after `--` is the server command you had before. Environment variables pass through to it, so tokens like `GITHUB_TOKEN` still work.
 
@@ -157,7 +166,8 @@ Arguments named like `*token*`, `*secret*`, `*password*`, `*api_key*`, `authoriz
 
 ## What it doesn't do (yet)
 
-- Only servers started as a local command (stdio). Remote HTTP servers aren't supported yet.
+- Sign in to a server for you (OAuth). Servers with no sign-in, or with a token in a header, work.
+- The older HTTP kind (SSE). Streamable HTTP works.
 - Only tools. Resources and prompts from the server aren't passed through.
 - Token counts are an estimate (characters / 4), good for comparing before and after.
 - It isn't a sandbox. It controls what goes through MCP, not what the server process can do on its own.
