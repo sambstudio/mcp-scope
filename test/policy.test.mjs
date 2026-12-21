@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Policy, globToRegExp, isWithin } from "../dist/policy.js";
+import { Policy, globToRegExp } from "../dist/policy.js";
+import { isWithin } from "../dist/within.js";
 import { validate, loadConfig } from "../dist/config.js";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { redact, DEFAULT_REDACT } from "../dist/log.js";
 
@@ -91,4 +92,78 @@ test("within resolves .. before checking the folder", () => {
   assert.equal(p.check("read", { path: "/srv/project/docs/notes.md" }).ok, true);
   const shown = p.present({ name: "read", inputSchema: { type: "object", properties: { path: { type: "string", description: "File." } } } });
   assert.match(shown.inputSchema.properties.path.description, /Must be inside/);
+});
+
+/** root/docs is the allowed folder; root/private is not. */
+function tree() {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "mcp-scope-within-")));
+  const docs = join(root, "docs");
+  const secret = join(root, "private");
+  mkdirSync(join(docs, "sub"), { recursive: true });
+  mkdirSync(join(secret, "deep"), { recursive: true });
+  writeFileSync(join(docs, "plan.txt"), "plan");
+  writeFileSync(join(secret, "pay.csv"), "pay");
+  return { root, docs, secret };
+}
+
+test("within follows a link before checking the folder", () => {
+  const { docs, secret } = tree();
+  symlinkSync(join(secret, "pay.csv"), join(docs, "file-link.csv"));
+  symlinkSync(secret, join(docs, "folder-link"));
+  symlinkSync(join(docs, "folder-link"), join(docs, "link-to-link"));
+  symlinkSync("../private/pay.csv", join(docs, "relative-link.csv"));
+  assert.ok(!isWithin(join(docs, "file-link.csv"), docs));
+  assert.ok(!isWithin(join(docs, "relative-link.csv"), docs));
+  assert.ok(!isWithin(join(docs, "folder-link"), docs));
+  assert.ok(!isWithin(join(docs, "folder-link", "pay.csv"), docs));
+  assert.ok(!isWithin(join(docs, "link-to-link", "pay.csv"), docs));
+  const p = new Policy({ limit: { read: { path: { within: docs } } } });
+  assert.equal(p.check("read", { path: join(docs, "file-link.csv") }).ok, false);
+});
+
+test("within stops a new file from being written through a link", () => {
+  const { docs, secret } = tree();
+  symlinkSync(secret, join(docs, "folder-link"));
+  symlinkSync(join(secret, "not-there-yet.csv"), join(docs, "dangling.csv"));
+  assert.ok(!isWithin(join(docs, "folder-link", "new.csv"), docs));
+  assert.ok(!isWithin(join(docs, "dangling.csv"), docs));
+  assert.ok(isWithin(join(docs, "sub", "new.csv"), docs));
+  assert.ok(isWithin(join(docs, "new-folder", "new.csv"), docs));
+});
+
+test("within checks .. after a link the way the system reads it", () => {
+  const { docs, secret } = tree();
+  symlinkSync(join(secret, "deep"), join(docs, "deep-link"));
+  assert.ok(!isWithin(`${docs}/deep-link/../pay.csv`, docs));
+});
+
+test("within allows links that stay inside, and a folder that is itself a link", () => {
+  const { root, docs } = tree();
+  symlinkSync(join(docs, "plan.txt"), join(docs, "sub", "plan-link.txt"));
+  assert.ok(isWithin(join(docs, "sub", "plan-link.txt"), docs));
+  symlinkSync(docs, join(root, "docs-link"));
+  assert.ok(isWithin(join(root, "docs-link", "plan.txt"), join(root, "docs-link")));
+  assert.ok(isWithin(join(docs, "plan.txt"), join(root, "docs-link")));
+});
+
+test("within refuses links that go in a circle", () => {
+  const { docs } = tree();
+  symlinkSync(join(docs, "b"), join(docs, "a"));
+  symlinkSync(join(docs, "a"), join(docs, "b"));
+  assert.ok(!isWithin(join(docs, "a"), docs));
+});
+
+test("within reads ~ as the home folder, in the config and in a call", () => {
+  const home = homedir();
+  assert.ok(isWithin(join(home, "mcp-scope-x", "a.md"), "~/mcp-scope-x"));
+  assert.ok(isWithin("~/mcp-scope-x/a.md", join(home, "mcp-scope-x")));
+  assert.ok(!isWithin("~/mcp-scope-secret", tree().docs));
+  const { docs } = tree();
+  const cwd = process.cwd();
+  try {
+    process.chdir(docs);
+    assert.ok(!isWithin("~/mcp-scope-secret", docs));
+  } finally {
+    process.chdir(cwd);
+  }
 });

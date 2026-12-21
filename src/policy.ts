@@ -1,6 +1,6 @@
-import { resolve, sep } from "node:path";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { Limit, ScopeConfig } from "./config.js";
+import { folders, isWithin } from "./within.js";
 
 /** Turn a pattern like "get_*" into a case-sensitive, whole-name regex. */
 export function globToRegExp(glob: string, flags = ""): RegExp {
@@ -13,14 +13,6 @@ export function globToRegExp(glob: string, flags = ""): RegExp {
 
 export const matchesAny = (name: string, patterns: string[] | undefined, flags = "") =>
   (patterns ?? []).some((p) => globToRegExp(p, flags).test(name));
-
-const folders = (w: string | string[]) => (Array.isArray(w) ? w : [w]).map((d) => resolve(d));
-
-/** True if path, once ".." and "." are resolved, is one of the folders or inside one. */
-export function isWithin(path: string, within: string | string[]): boolean {
-  const target = resolve(path);
-  return folders(within).some((dir) => target === dir || target.startsWith(dir.endsWith(sep) ? dir : dir + sep));
-}
 
 /** Find the entry for a tool in a lock/limit map. Exact names win over patterns. */
 function entryFor<T>(map: Record<string, T> | undefined, tool: string): T | undefined {

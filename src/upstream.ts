@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
-export const VERSION = "0.1.3";
+export const VERSION = "0.1.4";
 
 /** Start the real MCP server as a child process and connect to it. */
 export async function connectUpstream(command: string, args: string[]) {

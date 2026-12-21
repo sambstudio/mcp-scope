@@ -74,7 +74,7 @@ limit:                      # bounds on arguments the agent does set
     region: { enum: [EMEA] }
     table: { pattern: "^reporting_" }
   read_text_file:
-    path: { within: /Users/you/project/docs }   # ".." is resolved first
+    path: { within: /Users/you/project/docs }   # ".." and links are resolved first
 
 approve: [write_file, "send_*"]   # a person says yes to each call
 
@@ -84,7 +84,9 @@ log:
   args: true                 # set false to log tool names and decisions only
 ```
 
-`within` takes a folder or a list of folders. The path is resolved before the check, so `docs/../private/pay.csv` is caught. Symlinks inside the folder aren't followed; use the server's own allowed-folders setting for that too.
+`within` takes a folder or a list of folders. `..` is resolved and links are followed before the check, so `docs/../private/pay.csv` is caught, and so is a symlink in `docs` that points outside it. `~` is your home folder.
+
+It's still a check on the path, made just before the call. It can't catch a link that's swapped between the check and the read, a hard link, or folders that only exist on the server's side (in a container, for example). Set the server's own allowed folders too.
 
 Keys under `lock` and `limit` can be patterns too (`"github_*"`). The config is read from `--config`, then `$MCP_SCOPE_CONFIG`, then `./mcp-scope.yaml`. A typo in the config stops it from starting and says which key is wrong.
 
