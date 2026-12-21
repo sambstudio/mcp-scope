@@ -2,13 +2,23 @@
 import { relative } from "node:path";
 import { findConfig, loadConfig } from "./config.js";
 import { runInit, runInspect } from "./inspect.js";
+import { install, uninstall, type InstallOptions } from "./install.js";
 import { runProxy } from "./proxy.js";
 import { VERSION } from "./upstream.js";
 
 const HELP = `mcp-scope ${VERSION}
 Put a scope in front of any MCP server: fewer tools, fixed arguments, approvals, a log.
 
-Usage
+Set it up
+  mcp-scope install                put it in front of the servers in Claude Desktop, Claude Code and Cursor
+  mcp-scope install --dry-run      show what would change, and change nothing
+  mcp-scope uninstall              put everything back
+
+  --app <name>      only claude-desktop, claude-code or cursor
+  --server <name>   only this server
+  --file <path>     another settings file with "mcpServers" in it
+
+By hand
   mcp-scope [--config file] -- <server command> [args...]    run the server behind the scope
   mcp-scope inspect [--config file] -- <server command>       show what the agent will see
   mcp-scope init -- <server command> > mcp-scope.yaml         write a starter config
@@ -37,7 +47,33 @@ function parse(argv: string[]) {
   return { cmd, config, server };
 }
 
+function parseInstall(argv: string[]): InstallOptions {
+  const o: InstallOptions = { apps: [], servers: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const [flag, inline] = argv[i].startsWith("--") ? argv[i].split(/=(.*)/s) : [argv[i]];
+    if (flag === "--dry-run") {
+      o.dryRun = true;
+      continue;
+    }
+    if (!["--app", "--server", "--file"].includes(flag)) throw new Error(`unknown option "${argv[i]}". See mcp-scope --help`);
+    const value = inline ?? argv[++i];
+    if (!value) throw new Error(`${flag} needs a value`);
+    if (flag === "--app") o.apps!.push(value);
+    else if (flag === "--server") o.servers!.push(value);
+    else o.file = value;
+  }
+  return o;
+}
+
 async function main() {
+  const [first, ...rest] = process.argv.slice(2);
+  if (first === "install" || first === "uninstall") {
+    if (rest.includes("--help") || rest.includes("-h")) return void process.stdout.write(HELP);
+    const o = parseInstall(rest);
+    const r = first === "install" ? await install(o) : uninstall(o);
+    process.exitCode = r.problems ? 1 : 0;
+    return;
+  }
   const p = parse(process.argv.slice(2));
   if ("help" in p) return void process.stdout.write(HELP);
   if ("version" in p) return void process.stdout.write(VERSION + "\n");

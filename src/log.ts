@@ -47,7 +47,7 @@ export class CallLog {
     const e: Entry = { ts: new Date().toISOString(), ...entry };
     if (!this.withArgs) delete e.args;
     else if (e.args !== undefined) e.args = redact(e.args, this.patterns);
-    if (this.file) appendFileSync(this.file, JSON.stringify(e) + "\n");
+    if (this.file) appendFileSync(this.file, JSON.stringify(e) + "\n", { mode: 0o600 });
     return e;
   }
 }

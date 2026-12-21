@@ -25,7 +25,45 @@ The agent sees only the tools you pick, can't change the arguments you fix, stay
 - **Calls that should wait for a person.** Writes, sends, deletes.
 - **No record.** When something goes wrong you want to see what was called, with what, and who said yes.
 
-## Quick start
+## Set it up
+
+```
+npx @sambstudio/mcp-scope install
+```
+
+It finds the MCP servers you already have in Claude Code, Claude Desktop and Cursor, and puts a scope in front of each one:
+
+- **Reading runs as before.** Tools that clearly only read, like `get_issue` or `list_directory`.
+- **Everything else asks you first.** Writes, deletes, sends, and any tool it can't be sure about.
+- **Every call is logged** in `~/.mcp-scope`, on your computer.
+
+```
+Claude Code
+  files: 18 tools. 10 only read, and run as before. 8 ask you first: delete_file, delete_directory, write_file, append_file, and 4 more.
+    Rules: ~/.mcp-scope/claude-code/files.yaml
+  Changed ~/.claude.json
+  Backup: ~/.mcp-scope/backups/claude-code-2026-12-21T14-47-20-009Z.json
+```
+
+Restart the app and you're done. To put everything back:
+
+```
+npx @sambstudio/mcp-scope uninstall
+```
+
+`install --dry-run` shows what would change and changes nothing. `--app cursor` or `--server files` picks one. `--file <path>` works on any other settings file with `mcpServers` in it.
+
+Before you rely on it:
+
+- **If your app can't show the question, the call is refused.** Those tools won't work there until you take them off the `approve` list in the rules file.
+- **Remote servers aren't covered**, and neither are Claude Code servers set up for a single project, or connectors and extensions added inside Claude Desktop. Install names the first two when it finds them.
+- **Reading or not is judged from the tool's name and the server's own label.** Look over the rules file. A tool that only reads the web can still send something out in the address it opens.
+- **Tools a server adds later stay hidden** until you add them to the rules file.
+- It starts each server briefly to read its tools, and leaves alone any that don't start.
+- The backups hold whatever tokens were in your settings file. Only your user can read them.
+- macOS and Linux only for now. Tested with Claude Code; Claude Desktop and Cursor use the same settings format.
+
+## Set it up by hand
 
 1. Write a starter config from the server's own tool list:
 

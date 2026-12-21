@@ -50,7 +50,7 @@ export function starterConfig(tools: Tool[], label: string): string {
   out.push("  allow:");
   const width = Math.min(36, Math.max(...tools.map((t) => t.name.length), 0));
   for (const t of tools) {
-    let first = (t.description ?? "").split("\n")[0].trim();
+    let first = (t.description ?? "").split(/[\r\n\u0085\u2028\u2029]/)[0].trim();
     if (first.length > 72) first = first.slice(0, 72).replace(/\s+\S*$/, "") + "...";
     out.push(`    - ${first ? `${t.name.padEnd(width)}  # ${first}` : t.name}`);
   }
