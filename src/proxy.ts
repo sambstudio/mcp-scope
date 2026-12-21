@@ -27,6 +27,14 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   let upstream = await connectUpstream(target);
   let closing = false;
   let again: Promise<void> | undefined;
+  // Closing a connection cuts off whatever is still waiting on it, so an old one closes after its last answer.
+  const waiting = new Map<typeof upstream, number>();
+  const settle = (c: typeof upstream, by: number) => {
+    const n = (waiting.get(c) ?? 0) + by;
+    if (n > 0) return void waiting.set(c, n);
+    waiting.delete(c);
+    if (c !== upstream) void c.close().catch(() => {});
+  };
 
   const watch = (c: typeof upstream) => {
     c.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
@@ -39,11 +47,20 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     };
   };
 
+  const use = async <T>(c: typeof upstream, what: (c: typeof upstream) => Promise<T>): Promise<T> => {
+    settle(c, 1);
+    try {
+      return await what(c);
+    } finally {
+      settle(c, -1);
+    }
+  };
+
   /** Ask the server something. If it forgot the session, it didn't act on the request, so connect again and ask once more. */
   const ask = async <T>(what: (c: typeof upstream) => Promise<T>): Promise<T> => {
     const used = upstream;
     try {
-      return await what(used);
+      return await use(used, what);
     } catch (err) {
       if (!("url" in target) || !sessionLost(err)) throw err;
       if (used === upstream) {
@@ -51,12 +68,12 @@ export async function runProxy(config: ScopeConfig, target: Target) {
           const fresh = await connectUpstream(target);
           upstream = fresh;
           watch(fresh);
-          await used.close().catch(() => {});
+          settle(used, 0); // close it now if nothing is waiting on it
           say("the server lost the session, connected again");
         })().finally(() => (again = undefined));
         await again;
       }
-      return what(upstream);
+      return use(upstream, what);
     }
   };
 

@@ -136,6 +136,7 @@ test("when the server restarts, the next call still works and runs once", async 
   const c = await client(entry("board"), "accept");
   await c.callTool({ name: "list_tasks", arguments: {} });
   b.forget();
+  b.slow.push(0, 300); // the second call is still waiting when the first one has reconnected
   const before = b.calls.length;
   const [one, two] = await Promise.all([c.callTool(del), c.callTool({ name: "list_tasks", arguments: {} })]);
   assert.ok(!one.isError && !two.isError);
