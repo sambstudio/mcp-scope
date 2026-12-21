@@ -1,9 +1,12 @@
 // An MCP server at an address, for tests. It can want a token, and forget its sessions like a restart does.
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
+import { randomUUID, webcrypto } from "node:crypto";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+
+// The SDK's server half expects this to be global. Node 18 doesn't do that; mcp-scope itself doesn't need it.
+globalThis.crypto ??= webcrypto;
 
 const obj = { type: "object" };
 const tools = [
