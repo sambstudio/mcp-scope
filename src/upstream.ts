@@ -5,7 +5,7 @@ import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontex
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 
-export const VERSION = "0.4.0";
+export const VERSION = "0.4.1";
 
 /** A server started here as a program, or one that's already running at an address. */
 export type Target =

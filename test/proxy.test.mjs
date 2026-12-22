@@ -20,7 +20,7 @@ const configFile = join(dir, "scope.yaml");
 
 writeFileSync(configFile, `
 tools:
-  allow: ["search_*", "get_issue", "create_comment", "run_query", "delete_*"]
+  allow: ["search_*", "get_issue", "get_status", "create_comment", "run_query", "delete_*"]
   deny: ["delete_*"]
 lock:
   search_issues: { repo: acme/api }
@@ -53,12 +53,22 @@ after(async () => { await client.close(); });
 
 test("lists only the allowed tools, shaped by the config", async () => {
   const { tools } = await client.listTools();
-  assert.deepEqual(tools.map((t) => t.name).sort(), ["create_comment", "get_issue", "run_query", "search_issues"]);
+  assert.deepEqual(tools.map((t) => t.name).sort(), ["create_comment", "get_issue", "get_status", "run_query", "search_issues"]);
   const search = tools.find((t) => t.name === "search_issues");
   assert.deepEqual(Object.keys(search.inputSchema.properties), ["query"]);
   const q = tools.find((t) => t.name === "run_query");
   assert.equal(q.inputSchema.properties.row_limit.maximum, 500);
   assert.match(tools.find((t) => t.name === "create_comment").description, /approve/);
+});
+
+test("a reply that doesn't match the tool's output schema passes through as sent", async () => {
+  // Plain request: the SDK's callTool would check the schema on this side too.
+  const { CallToolResultSchema } = await import("@modelcontextprotocol/sdk/types.js");
+  const r = await client.request({ method: "tools/call", params: { name: "get_status", arguments: {} } }, CallToolResultSchema);
+  assert.equal(text(r), "helm is not installed");
+  assert.deepEqual(r.structuredContent, { ok: false, error: "helm is not installed" });
+  assert.equal(lastLog().tool, "get_status");
+  assert.equal(lastLog().error, undefined);
 });
 
 test("locked arguments reach the server no matter what the agent sends", async () => {
@@ -133,8 +143,9 @@ test("approval: a person says no", async () => {
 test("inspect shows what the agent will see", () => {
   const r = spawnSync(process.execPath, [cli, "inspect", "--config", configFile, "--", process.execPath, fixture], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /fixture 1\.0\.0: 6 tools/);
-  assert.match(r.stdout, /4 tools/);
+  assert.match(r.stdout, /fixture 1\.0\.0: 7 tools/);
+  assert.ok(r.stdout.includes(`With ${configFile}:`), "a config outside the current folder is shown in full");
+  assert.match(r.stdout, /5 tools/);
   assert.match(r.stdout, /delete_repo\s+hidden/);
   assert.match(r.stdout, /search_issues\s+shown · locked: repo/);
   assert.match(r.stdout, /create_comment\s+shown · needs approval/);
@@ -144,7 +155,7 @@ test("init writes a config that loads", () => {
   const r = spawnSync(process.execPath, [cli, "init", "--", process.execPath, fixture], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);
   const cfg = validate(parse(r.stdout));
-  assert.equal(cfg.tools.allow.length, 6);
+  assert.equal(cfg.tools.allow.length, 7);
 });
 
 test("bad config fails fast with a clear message", () => {

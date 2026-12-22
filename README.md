@@ -157,9 +157,13 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 
 `approve_destructive: true` goes by the server's own tool annotations instead of a list you keep in sync: every tool it marks `destructiveHint: true` waits for a person, and so does any tool it doesn't mark at all unless it says the tool is read-only (MCP's default). It adds to the `approve` list.
 
+Those marks come from the server, so `approve_destructive` is only as good as they are. A server that marks a write tool read-only gets that tool past it. For a server you don't trust, list the tools it may use under `tools.allow` and name the risky ones under `approve`: neither depends on the server's marks.
+
 Approval uses MCP elicitation: the client shows the person the tool and the exact arguments and asks for a yes. Anything but a yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
 
 If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
+
+A yes proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
 
 ## The log
 

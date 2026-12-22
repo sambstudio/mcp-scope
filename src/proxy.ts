@@ -2,6 +2,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   CallToolRequestSchema,
+  CallToolResultSchema,
   ListToolsRequestSchema,
   ToolListChangedNotificationSchema,
   type CallToolResult,
@@ -155,8 +156,12 @@ export async function runProxy(config: ScopeConfig, target: Target) {
 
     const started = Date.now();
     try {
+      // A plain request, not callTool: callTool also checks structuredContent against the
+      // tool's outputSchema and throws on a mismatch, which would turn a reply the client
+      // could have used into an error. The result goes back exactly as the server sent it;
+      // checking it is the client's call, as it is without mcp-scope in between.
       const result = (await ask((c) =>
-        c.callTool({ name: tool, arguments: checked.args }, undefined, {
+        c.request({ method: "tools/call", params: { name: tool, arguments: checked.args } }, CallToolResultSchema, {
           signal: extra.signal,
           timeout,
           resetTimeoutOnProgress: true,

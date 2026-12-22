@@ -111,7 +111,7 @@ async function main() {
 
   const path = findConfig(p.config);
   const config = loadConfig(path);
-  if (p.cmd === "inspect") return runInspect(config, target, path ? relative(process.cwd(), path) || path : undefined);
+  if (p.cmd === "inspect") return runInspect(config, target, path ? shownPath(path) : undefined);
 
   if (!path) process.stderr.write("[mcp-scope] no config found: passing every tool through, logging nothing\n");
   await runProxy(config, target);
@@ -126,3 +126,10 @@ main().catch((err) => {
   process.stderr.write(`mcp-scope: ${err instanceof Error ? err.message : String(err)}\n`);
   process.exit(1);
 });
+
+// Show a config path the short way when it's under the current folder, and in full otherwise,
+// so it never comes out as a long chain of ../
+function shownPath(path: string): string {
+  const rel = relative(process.cwd(), path);
+  return rel && !rel.startsWith("..") ? rel : path;
+}

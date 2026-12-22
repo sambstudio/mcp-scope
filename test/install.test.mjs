@@ -77,8 +77,8 @@ test("install wraps local servers, and uninstall puts the file back exactly", as
 
   const c = validate(parse(readFileSync(rules, "utf8")));
   assert.deepEqual(c.approve, ["create_comment", "delete_repo", "run_query"]);
-  assert.equal(c.tools.allow.length, 6);
-  assert.match(said(), /issues: 6 tools\. 3 only read, and run as before\. 3 ask you first: delete_repo, /);
+  assert.equal(c.tools.allow.length, 7);
+  assert.match(said(), /issues: 7 tools\. 4 only read, and run as before\. 3 ask you first: delete_repo, /);
   assert.match(said(), /web: NOT covered/);
   assert.doesNotMatch(said(), /t0ken/);
 
@@ -129,7 +129,7 @@ test("running install again changes nothing and keeps edited rules", async () =>
   assert.deepEqual(await install(opts()), { changed: 0, problems: 0 });
   assert.equal(readFileSync(cursor, "utf8"), once);
   assert.equal(readFileSync(rules, "utf8"), edited);
-  assert.match(said(), /5 hidden by your rules\. Kept the rules you had/);
+  assert.match(said(), /6 hidden by your rules\. Kept the rules you had/);
 });
 
 test("install again moves an old version to this one", async () => {
