@@ -180,6 +180,8 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [github-mcp-server: reads run, every write asks](examples/github-mcp-server.yaml)
 - [mcp-grafana: every tool the server marks destructive asks, the raw API tool only reads](examples/mcp-grafana.yaml)
 - [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
+- [Prometheus: reads run, no shutdown, a reload asks](examples/prometheus-mcp.yaml)
+- [ros-mcp-server: every command to the robot asks, canceling one doesn't](examples/ros-mcp-server.yaml)
 - [WhatsApp (GOWA): reads run, every other action asks](examples/gowa-whatsapp.yaml), for a server that puts reads and writes in one tool
 - [Docker's MCP gateway](examples/docker-mcp-gateway.yaml): reads run, writes ask. [Using mcp-scope with Docker](docs/docker.md) covers the gateway and running Docker's images without it
 

@@ -1,0 +1,24 @@
+# ros-mcp-server: the agent can look at the robot freely, every command to it waits for a person.
+# Server: uvx ros-mcp   (robotmcp/ros-mcp-server, talks to the robot through rosbridge)
+#
+# This is not a safety system. Keep the robot's own limits and its emergency stop.
+#
+# Tested 2026-12-22 against ros-mcp 3.1.2 (31 tools) and turtlesim on ROS 2 Humble, a simulated robot,
+# with Claude driving. Without this file the robot moved with no question. With it, a no left the robot
+# where it was, a yes moved it, and a client that can't ask was refused. Another topic and another
+# address were refused before anyone was asked. Not tested on a real robot, or with a goal running.
+#
+# cancel_action_goal is left out of approve on purpose: stopping a goal shouldn't wait for a click.
+# The server marks it destructive, so approve_destructive would hold it. A stop sent as a speed of zero
+# on the topic does wait, like any other message.
+
+approve: ["publish_*", send_action_goal, call_service, set_parameter, delete_parameter]
+
+limit:
+  "publish_*":
+    topic: { enum: [/turtle1/cmd_vel] }   # the topics the agent may write to. Change to yours, like /cmd_vel
+  connect_to_robot:
+    ip: { enum: ["127.0.0.1"] }           # only this robot
+
+log:
+  file: ./robot-calls.jsonl
