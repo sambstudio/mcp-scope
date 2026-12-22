@@ -1,19 +1,21 @@
-# mcp-grafana: reads run as before, updates and deletes wait for a person.
+# mcp-grafana: reads run as before, every tool the server marks destructive waits for a person.
 # Server: mcp-grafana   (GRAFANA_URL and GRAFANA_SERVICE_ACCOUNT_TOKEN come from your environment)
 #
-# Tested 2026-12-22 against mcp-grafana v2.10.0 (88 tools, all still listed).
-# delete_annotation and update_dashboard asked first; a no stopped the call before
-# the server saw it; a client that can't ask was refused. grafana_api_request with
-# DELETE was refused, GET went through.
+# Needs mcp-scope 0.4.0 or later.
 #
-# Not tested: the alerting tools only register when a live Grafana answers. If you
-# use them, add alerting_rules_write (create, update and delete in one tool) to approve.
+# Tested 2026-12-22 against mcp-grafana v2.10.0. With the default toolsets the server lists
+# 88 tools and marks 12 destructive, including alerting_rules_write, alerting_silences_write,
+# update_dashboard and delete_annotation. All 12 asked first; a no stopped the call before the
+# server saw it; a client that can't ask was refused. With every toolset on, 23 are marked, and
+# approve_destructive covers them without a list to keep in sync. (An earlier version of this file
+# used update_* and delete_*, which missed the alerting, SQL and other write tools. Thanks to
+# Panahifarah on grafana/mcp-grafana#1979.)
 #
-# The question is per tool, so every call to an update or delete tool asks.
+# query_datasource and grafana_api_request are marked destructive too, so they ask on every call.
 
-approve: ["update_*", "delete_*"]
+approve_destructive: true
 
-# The raw API tool can only read.
+# The raw API tool can only read, even with a yes.
 limit:
   grafana_api_request:
     method: { enum: [GET] }

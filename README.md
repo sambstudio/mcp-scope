@@ -124,6 +124,7 @@ limit:                      # bounds on arguments the agent does set
     path: { within: /Users/you/project/docs }   # ".." and links are resolved first
 
 approve: [write_file, "send_*"]   # a person says yes to each call
+approve_destructive: true          # and to every tool the server itself marks destructive
 
 log:
   file: ./mcp-scope.jsonl   # relative to this config file
@@ -142,7 +143,7 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [A project folder](examples/files-with-approval.yaml), with writes held for a person (filesystem server)
 - [mcp-atlassian scoped to one Jira project](examples/mcp-atlassian.yaml)
 - [github-mcp-server: reads run, every write asks](examples/github-mcp-server.yaml)
-- [mcp-grafana: updates and deletes ask, the raw API tool only reads](examples/mcp-grafana.yaml)
+- [mcp-grafana: every tool the server marks destructive asks, the raw API tool only reads](examples/mcp-grafana.yaml)
 - [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
 
 ## What the agent sees
@@ -153,6 +154,8 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - **Approval tools** say in their description that a person has to approve each call.
 
 ## Approval
+
+`approve_destructive: true` goes by the server's own tool annotations instead of a list you keep in sync: every tool it marks `destructiveHint: true` waits for a person, and so does any tool it doesn't mark at all unless it says the tool is read-only (MCP's default). It adds to the `approve` list.
 
 Approval uses MCP elicitation: the client shows the person the tool and the exact arguments and asks for a yes. Anything but a yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
 

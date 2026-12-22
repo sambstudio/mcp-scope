@@ -26,6 +26,18 @@ function entryFor<T>(map: Record<string, T> | undefined, tool: string): T | unde
   return undefined;
 }
 
+/**
+ * Whether a tool may destroy or overwrite something, by the server's own annotations.
+ * MCP's defaults apply: a tool not marked read-only, and not marked as non-destructive, counts.
+ * A tool we haven't seen counts too.
+ */
+export function isDestructive(t: Tool | undefined): boolean {
+  if (!t) return true;
+  const a = t.annotations;
+  if (a?.readOnlyHint === true) return false;
+  return a?.destructiveHint !== false;
+}
+
 export class Policy {
   constructor(readonly config: ScopeConfig) {}
 
@@ -36,8 +48,10 @@ export class Policy {
     return true;
   }
 
-  needsApproval(tool: string): boolean {
-    return matchesAny(tool, this.config.approve);
+  /** Pass the tool itself when you have it, so approve_destructive can read its annotations. */
+  needsApproval(tool: string, t?: Tool): boolean {
+    if (matchesAny(tool, this.config.approve)) return true;
+    return this.config.approve_destructive === true && isDestructive(t);
   }
 
   locks(tool: string): Record<string, unknown> {
@@ -78,7 +92,7 @@ export class Policy {
     }
 
     let description = tool.description;
-    if (this.needsApproval(tool.name)) {
+    if (this.needsApproval(tool.name, tool)) {
       description = `${description ?? ""}${description ? "\n\n" : ""}A person must approve each call to this tool before it runs.`;
     }
     return { ...tool, inputSchema: schema, ...(description !== undefined ? { description } : {}) };

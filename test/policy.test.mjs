@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Policy, globToRegExp } from "../dist/policy.js";
+import { Policy, globToRegExp, isDestructive } from "../dist/policy.js";
 import { isWithin } from "../dist/within.js";
 import { validate, loadConfig } from "../dist/config.js";
 import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
@@ -166,4 +166,31 @@ test("within reads ~ as the home folder, in the config and in a call", () => {
   } finally {
     process.chdir(cwd);
   }
+});
+
+test("approve_destructive asks for every tool the server marks destructive", () => {
+  const schema = { type: "object", properties: {} };
+  const tool = (name, annotations) => ({ name, inputSchema: schema, ...(annotations ? { annotations } : {}) });
+  const read = tool("list_dashboards", { readOnlyHint: true });
+  const del = tool("delete_annotation", { readOnlyHint: false, destructiveHint: true });
+  const create = tool("create_folder", { readOnlyHint: false, destructiveHint: false });
+  const bare = tool("alerting_rules_write"); // no annotations: MCP's defaults make it destructive
+  assert.ok(!isDestructive(read));
+  assert.ok(isDestructive(del));
+  assert.ok(!isDestructive(create));
+  assert.ok(isDestructive(bare));
+  assert.ok(isDestructive(undefined));
+
+  const p = new Policy({ approve_destructive: true, approve: ["create_*"] });
+  assert.ok(!p.needsApproval(read.name, read));
+  assert.ok(p.needsApproval(del.name, del));
+  assert.ok(p.needsApproval(bare.name, bare));
+  assert.ok(p.needsApproval(create.name, create), "the approve list still applies");
+  assert.match(p.present(del).description, /must approve/);
+  assert.ok(!new Policy({}).needsApproval(del.name, del), "off unless asked for");
+});
+
+test("approve_destructive must be true or false", () => {
+  assert.equal(validate({ approve_destructive: true }).approve_destructive, true);
+  assert.throws(() => validate({ approve_destructive: "yes" }), /approve_destructive must be true or false/);
 });

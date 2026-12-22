@@ -111,7 +111,9 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     }
 
     let decision: "allowed" | "approved" = "allowed";
-    if (policy.needsApproval(tool)) {
+    // approve_destructive reads the tool's annotations, so make sure we have them.
+    if (config.approve_destructive && !shownTools.has(tool)) await refresh();
+    if (policy.needsApproval(tool, shownTools.get(tool))) {
       // Don't ask a person to approve a call that can't work.
       if (!shownTools.has(tool)) await refresh();
       const required = (shownTools.get(tool)?.inputSchema.required ?? []) as string[];

@@ -15,6 +15,7 @@ export type ScopeConfig = {
   lock?: Record<string, Record<string, unknown>>;
   limit?: Record<string, Record<string, Limit>>;
   approve?: string[];
+  approve_destructive?: boolean;
   log?: { file?: string; redact?: string[]; args?: boolean };
 };
 
@@ -52,7 +53,7 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
   };
   if (!isObj(raw)) fail("must be an object");
   const c = raw as Record<string, unknown>;
-  const known = new Set(["tools", "lock", "limit", "approve", "log"]);
+  const known = new Set(["tools", "lock", "limit", "approve", "approve_destructive", "log"]);
   for (const k of Object.keys(c)) if (!known.has(k)) fail(`unknown key "${k}"`);
 
   if (c.tools !== undefined) {
@@ -95,6 +96,8 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
     }
   }
   if (c.approve !== undefined && !isStrList(c.approve)) fail("approve must be a list of tool names or patterns");
+  if (c.approve_destructive !== undefined && typeof c.approve_destructive !== "boolean")
+    fail("approve_destructive must be true or false");
   if (c.log !== undefined) {
     if (!isObj(c.log)) fail("log must be an object");
     const l = c.log as Record<string, unknown>;
