@@ -4,11 +4,23 @@
 [![npm](https://img.shields.io/npm/v/@sambstudio/mcp-scope)](https://www.npmjs.com/package/@sambstudio/mcp-scope)
 [![sambstudio/mcp-scope MCP server](https://glama.ai/mcp/servers/sambstudio/mcp-scope/badges/score.svg)](https://glama.ai/mcp/servers/sambstudio/mcp-scope)
 
-Put a scope in front of any MCP server: fewer tools, fixed arguments, limits, human approval and a call log.
+Decide what an AI agent can do with any MCP server: which tools it sees, which arguments it can set, and which calls wait for your yes. You can log every call too.
+
+Let it read but not write, with no config file:
+
+```
+npx @sambstudio/mcp-scope --read-only -- <server command>
+```
+
+Or put a scope in front of the servers you already have. Reading runs as before, everything else asks you first:
+
+```
+npx @sambstudio/mcp-scope install
+```
 
 ![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
 
-See what a server sends your model on every turn:
+See the tools a server offers, and about how many tokens the list takes:
 
 ```
 npx @sambstudio/mcp-scope inspect -- npx -y @modelcontextprotocol/server-filesystem .
@@ -20,10 +32,10 @@ The agent sees only the tools you pick, can't change the arguments you fix, stay
 
 ## Why
 
-- **Too many tools.** A client sends every tool definition to the model on every turn. Agents pick the wrong tool more often when there are 40 to choose from, and you pay for the tokens either way.
-- **Arguments you'd rather not leave to the model.** Which repo, which region, which folder, how many rows. A line planted in a document the agent reads can talk it into changing them.
 - **Calls that should wait for a person.** Writes, sends, deletes.
+- **Arguments you'd rather not leave to the model.** Which repo, which region, which folder, how many rows. A line planted in a document the agent reads can talk it into changing them.
 - **No record.** When something goes wrong you want to see what was called, with what, and who said yes.
+- **Too many tools.** Agents pick the wrong tool more often when there are 40 to choose from. Some apps also send every tool definition to the model on every turn, and you pay for those tokens. Claude Code doesn't by default anymore: it loads tools when it needs them.
 
 ## Read-only, in one line
 
