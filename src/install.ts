@@ -346,9 +346,9 @@ export async function install(o: InstallOptions = {}): Promise<{ changed: number
         const policy = kept
           ? new Policy(loadConfig(rules))
           : new Policy({ approve: tools.filter((t) => !reads.has(t.name)).map((t) => t.name) });
-        const shown = tools.filter((t) => policy.isAllowed(t.name));
+        const shown = tools.filter((t) => policy.isAllowed(t.name, t));
         const asks = shown.filter((t) => policy.needsApproval(t.name, t));
-        const hidden = tools.filter((t) => !policy.isAllowed(t.name));
+        const hidden = tools.filter((t) => !policy.isAllowed(t.name, t));
 
         // Start it the way the app will, before touching the app's settings.
         if (!o.dryRun) {

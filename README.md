@@ -25,6 +25,22 @@ The agent sees only the tools you pick, can't change the arguments you fix, stay
 - **Calls that should wait for a person.** Writes, sends, deletes.
 - **No record.** When something goes wrong you want to see what was called, with what, and who said yes.
 
+## Read-only, in one line
+
+```
+npx @sambstudio/mcp-scope --read-only -- <server command>
+```
+
+The agent sees only the tools the server marks read-only, and a call to any other is refused. No config file needed. In a config it's `read_only: true` under `tools`.
+
+Look at the result once before you rely on it:
+
+```
+npx @sambstudio/mcp-scope inspect --read-only -- <server command>
+```
+
+It goes by the server's own marks, so it's only as good as they are. A tool with no mark is hidden, even if it only reads: Notion's server doesn't mark its search, so search goes too. Some servers mark nothing, and then nothing is left. In both cases, list the tools you want under `tools.allow` instead. And a server that marks a writing tool read-only gets that tool through, so don't use this on a server you don't trust.
+
 ## Set it up
 
 ```

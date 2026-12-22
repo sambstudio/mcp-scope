@@ -10,7 +10,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
 import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
-import { Policy } from "./policy.js";
+import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, listAllTools, sessionLost, VERSION, type Target } from "./upstream.js";
 
 const say = (msg: string) => process.stderr.write(`[mcp-scope] ${msg}\n`);
@@ -27,6 +27,8 @@ export async function runProxy(config: ScopeConfig, target: Target) {
 
   let upstream = await connectUpstream(target);
   let closing = false;
+  // The tools as the agent sees them, refreshed on every list.
+  let shownTools = new Map<string, Tool>();
   let again: Promise<void> | undefined;
   // Closing a connection cuts off whatever is still waiting on it, so an old one closes after its last answer.
   const waiting = new Map<typeof upstream, number>();
@@ -39,6 +41,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
 
   const watch = (c: typeof upstream) => {
     c.setNotificationHandler(ToolListChangedNotificationSchema, async () => {
+      shownTools = new Map(); // the marks may have changed too, so read them again before the next call
       await server.sendToolListChanged();
     });
     c.onclose = () => {
@@ -88,14 +91,13 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     },
   );
 
-  // The tools as the agent sees them, refreshed on every list.
-  const shownTools = new Map<string, Tool>();
   const refresh = async () => {
-    shownTools.clear();
+    const next = new Map<string, Tool>();
     for (const t of await ask(listAllTools)) {
-      if (policy.isAllowed(t.name)) shownTools.set(t.name, policy.present(t));
+      if (policy.isAllowed(t.name, t)) next.set(t.name, policy.present(t));
     }
-    return [...shownTools.values()];
+    shownTools = next;
+    return [...next.values()];
   };
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: await refresh() }));
@@ -103,17 +105,17 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     const tool = req.params.name;
     const input = req.params.arguments;
-    const checked = policy.check(tool, input);
+    // read_only and approve_destructive go by the server's marks, so make sure we have them.
+    if (policy.needsMarks(tool) && !shownTools.has(tool)) await refresh();
+    const checked = policy.check(tool, input, shownTools.get(tool));
 
     if (!checked.ok) {
-      const decision = policy.isAllowed(tool) ? "rejected" : "blocked";
+      const decision = policy.isAllowed(tool, shownTools.get(tool)) ? "rejected" : "blocked";
       log.write({ tool, decision, reasons: checked.reasons, args: input });
       return refuse(checked.reasons.join("; "));
     }
 
     let decision: "allowed" | "approved" = "allowed";
-    // approve_destructive reads the tool's annotations, so make sure we have them.
-    if (config.approve_destructive && !shownTools.has(tool)) await refresh();
     if (policy.needsApproval(tool, shownTools.get(tool), checked.args)) {
       // Don't ask a person to approve a call that can't work.
       if (!shownTools.has(tool)) await refresh();
@@ -198,5 +200,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
 
   await server.connect(new StdioServerTransport());
   const all = await ask(listAllTools);
-  say(`serving ${(await refresh()).length} of ${all.length} tools from ${info?.name ?? "the server"}`);
+  const shown = await refresh();
+  say(`serving ${shown.length} of ${all.length} tools from ${info?.name ?? "the server"}`);
+  if (config.tools?.read_only && !all.some(isReadOnly)) say(NO_MARKS);
 }

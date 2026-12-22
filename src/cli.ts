@@ -23,6 +23,8 @@ By hand
   mcp-scope inspect [--config file] -- <server command>       show what the agent will see
   mcp-scope init -- <server command> > mcp-scope.yaml         write a starter config
 
+  --read-only   show only the tools the server marks read-only. Works with or without a config
+
   For a server at an address, use --url instead of -- <server command>:
   mcp-scope --config file --url http://localhost:7777/mcp [--header 'Authorization: Bearer \${TOKEN}']
 
@@ -47,6 +49,7 @@ function parse(argv: string[]) {
   let config: string | undefined;
   let url: string | undefined;
   let remote = false;
+  let readOnly = false;
   const headers: Record<string, string> = {};
   for (let i = 0; i < own.length; i++) {
     const a = own[i];
@@ -61,15 +64,16 @@ function parse(argv: string[]) {
       if (at < 1) throw new Error("--header needs 'Name: value'");
       headers[h.slice(0, at).trim()] = h.slice(at + 1).trim();
     } else if (a === "--remote") remote = true;
+    else if (a === "--read-only") readOnly = true;
     else if (a === "--help" || a === "-h") return { help: true as const };
     else if (a === "--version" || a === "-v") return { version: true as const };
     else throw new Error(`unknown option "${a}". Put the server command after --`);
   }
-  if (remote) return { cmd, config, target: remoteTarget() };
+  if (remote) return { cmd, config, readOnly, target: remoteTarget() };
   if (url !== undefined && server.length) throw new Error("use either --url or a server command, not both");
-  if (url) return { cmd, config, target: { url, headers } as Target };
+  if (url) return { cmd, config, readOnly, target: { url, headers } as Target };
   if (!server.length) return { cmd, config };
-  return { cmd, config, target: { command: server[0], args: server.slice(1) } as Target };
+  return { cmd, config, readOnly, target: { command: server[0], args: server.slice(1) } as Target };
 }
 
 function parseInstall(argv: string[]): InstallOptions {
@@ -111,9 +115,14 @@ async function main() {
 
   const path = findConfig(p.config);
   const config = loadConfig(path);
-  if (p.cmd === "inspect") return runInspect(config, target, path ? shownPath(path) : undefined);
+  if (p.readOnly) config.tools = { ...config.tools, read_only: true };
+  const source = [path && shownPath(path), p.readOnly && "--read-only"].filter(Boolean).join(" and ");
+  if (p.cmd === "inspect") return runInspect(config, target, source || undefined);
 
-  if (!path) process.stderr.write("[mcp-scope] no config found: passing every tool through, logging nothing\n");
+  if (!path)
+    process.stderr.write(
+      `[mcp-scope] no config found: ${p.readOnly ? "showing the tools the server marks read-only" : "passing every tool through"}, logging nothing\n`,
+    );
   await runProxy(config, target);
 }
 

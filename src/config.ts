@@ -11,7 +11,8 @@ export type Limit = {
 };
 
 export type ScopeConfig = {
-  tools?: { allow?: string[]; deny?: string[] };
+  /** read_only: show only the tools the server marks read-only. It narrows allow and deny, never widens them. */
+  tools?: { allow?: string[]; deny?: string[]; read_only?: boolean };
   lock?: Record<string, Record<string, unknown>>;
   limit?: Record<string, Record<string, Limit>>;
   approve?: string[];
@@ -59,9 +60,13 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
   for (const k of Object.keys(c)) if (!known.has(k)) fail(`unknown key "${k}"`);
 
   if (c.tools !== undefined) {
-    if (!isObj(c.tools)) fail("tools must be an object with allow and/or deny lists");
+    if (!isObj(c.tools)) fail("tools must be an object with allow, deny or read_only");
     const t = c.tools as Record<string, unknown>;
     for (const k of Object.keys(t)) {
+      if (k === "read_only") {
+        if (typeof t[k] !== "boolean") fail("tools.read_only must be true or false");
+        continue;
+      }
       if (k !== "allow" && k !== "deny") fail(`tools: unknown key "${k}"`);
       if (!isStrList(t[k])) fail(`tools.${k} must be a list of tool names or patterns`);
     }

@@ -38,10 +38,34 @@ export function isDestructive(t: Tool | undefined): boolean {
   return a?.destructiveHint !== false;
 }
 
+/**
+ * Whether the server marks a tool read-only. Only a clear yes counts: a tool with no mark,
+ * or one we haven't seen, doesn't.
+ */
+export const isReadOnly = (t: Tool | undefined): boolean => t?.annotations?.readOnlyHint === true;
+
+export const NO_MARKS =
+  "this server doesn't mark any tool read-only, so read_only hides them all. List the tools you want under tools.allow instead.";
+
 export class Policy {
   constructor(readonly config: ScopeConfig) {}
 
-  isAllowed(tool: string): boolean {
+  /** Pass the tool itself when you have it: under read_only, one we haven't seen isn't allowed. */
+  isAllowed(tool: string, t?: Tool): boolean {
+    return this.nameAllowed(tool) && !this.hiddenByReadOnly(tool, t);
+  }
+
+  /** Allowed by name, but hidden because the server doesn't mark it read-only. */
+  hiddenByReadOnly(tool: string, t?: Tool): boolean {
+    return this.config.tools?.read_only === true && this.nameAllowed(tool) && !isReadOnly(t);
+  }
+
+  /** Whether a rule for this tool reads the server's own marks, so a call can't be judged before the tool is known. */
+  needsMarks(tool: string): boolean {
+    return this.nameAllowed(tool) && (this.config.approve_destructive === true || this.config.tools?.read_only === true);
+  }
+
+  private nameAllowed(tool: string): boolean {
     const allow = this.config.tools?.allow;
     if (allow && !matchesAny(tool, allow)) return false;
     if (matchesAny(tool, this.config.tools?.deny)) return false;
@@ -139,8 +163,12 @@ export class Policy {
   check(
     tool: string,
     args: Record<string, unknown> | undefined,
+    t?: Tool,
   ): { ok: true; args: Record<string, unknown>; overridden: string[] } | { ok: false; reasons: string[] } {
-    if (!this.isAllowed(tool)) return { ok: false, reasons: [`tool "${tool}" is not available`] };
+    if (!this.isAllowed(tool, t)) {
+      const why = this.hiddenByReadOnly(tool, t) ? " (read-only: only tools the server marks read-only can run)" : "";
+      return { ok: false, reasons: [`tool "${tool}" is not available${why}`] };
+    }
 
     const input = { ...(args ?? {}) };
     const locks = this.locks(tool);

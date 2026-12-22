@@ -1,6 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
-import { Policy } from "./policy.js";
+import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, estimateTokens, fill, listAllTools, type Target } from "./upstream.js";
 
 export const nameOf = (t: Target) => ("url" in t ? new URL(fill(t.url)).host : t.command);
@@ -9,7 +9,7 @@ const n = (x: number) => x.toLocaleString("en-US");
 
 export function report(tools: Tool[], config: ScopeConfig, label: string, configPath?: string): string {
   const policy = new Policy(config);
-  const kept = tools.filter((t) => policy.isAllowed(t.name));
+  const kept = tools.filter((t) => policy.isAllowed(t.name, t));
   const presented = kept.map((t) => policy.present(t));
   const before = estimateTokens(tools);
   const after = estimateTokens(presented);
@@ -18,16 +18,18 @@ export function report(tools: Tool[], config: ScopeConfig, label: string, config
   const lines: string[] = [];
   lines.push(`${label}: ${tools.length} tools, ~${n(before)} tokens of tool definitions`);
   if (configPath) {
-    lines.push(`With ${configPath}: ${kept.length} tools, ~${n(after)} tokens (${cut > 0 ? "-" : ""}${Math.abs(cut)}%)`);
+    lines.push(`With ${configPath}: ${kept.length} tools, ~${n(after)} tokens (${cut > 0 ? "-" : cut < 0 ? "+" : ""}${Math.abs(cut)}%)`);
   } else {
     lines.push("No config found: every tool is passed through. Run `npx @sambstudio/mcp-scope init -- <server>` to write one.");
   }
+  if (config.tools?.read_only && tools.length && !tools.some(isReadOnly)) lines.push(`Note: ${NO_MARKS}`);
   lines.push("");
 
   const width = Math.min(40, Math.max(4, ...tools.map((t) => t.name.length)));
   for (const t of tools) {
     const notes: string[] = [];
-    if (!policy.isAllowed(t.name)) notes.push("hidden");
+    if (policy.hiddenByReadOnly(t.name, t)) notes.push("hidden: not marked read-only");
+    else if (!policy.isAllowed(t.name, t)) notes.push("hidden");
     else {
       notes.push("shown");
       const locks = Object.keys(policy.locks(t.name));
@@ -58,6 +60,8 @@ export function starterConfig(tools: Tool[], label: string): string {
     out.push(`    - ${first ? `${t.name.padEnd(width)}  # ${first}` : t.name}`);
   }
   out.push("  # deny: [\"delete_*\"]");
+  const marked = tools.filter(isReadOnly).length;
+  if (marked) out.push(`  # read_only: true  # keep only the ones the server marks read-only (${marked} of ${tools.length})`);
   out.push("");
   out.push("# Fixed arguments. The agent never sees them and can't change them.");
   out.push("# lock:");
