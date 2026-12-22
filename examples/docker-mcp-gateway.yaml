@@ -1,0 +1,31 @@
+# Docker's MCP gateway, with the filesystem and memory servers behind it: reads run,
+# writes ask, everything else is hidden.
+# Server: docker mcp gateway run --profile <your profile>
+#
+# Use an allow list here, not a deny list. The gateway has its own tools, and one of them,
+# mcp-exec, runs any other tool by name. If the agent can call mcp-exec, it can get around
+# a rule on write_file. An allow list leaves it out, along with anything added later.
+#
+# Tested 2026-12-22 against docker mcp v0.44.3 and mcp-scope 0.6.0: 28 tools down to 9.
+# A no stopped write_file, and mcp-exec was refused.
+
+tools:
+  allow:
+    - read_file
+    - list_directory
+    - search_files
+    - search_nodes
+    - read_graph
+    - write_file
+    - edit_file
+    - create_entities
+    - add_observations
+
+approve:
+  - write_file
+  - edit_file
+  - create_entities
+  - add_observations
+
+log:
+  file: ./docker-calls.jsonl

@@ -165,6 +165,7 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [mcp-grafana: every tool the server marks destructive asks, the raw API tool only reads](examples/mcp-grafana.yaml)
 - [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
 - [WhatsApp (GOWA): reads run, every other action asks](examples/gowa-whatsapp.yaml), for a server that puts reads and writes in one tool
+- [Docker's MCP gateway](examples/docker-mcp-gateway.yaml): reads run, writes ask. [Using mcp-scope with Docker](docs/docker.md) covers the gateway and running Docker's images without it
 
 ## What the agent sees
 
@@ -206,6 +207,7 @@ Arguments named like `*token*`, `*secret*`, `*password*`, `*api_key*`, `authoriz
 - Only tools. Resources and prompts from the server aren't passed through.
 - Token counts are an estimate (characters / 4), good for comparing before and after.
 - It isn't a sandbox. It controls what goes through MCP, not what the server process can do on its own.
+- See inside a tool that runs other tools, like `mcp-exec` in Docker's gateway. A rule on `write_file` doesn't stop it being called that way. Hide the runner, or put it under `approve`.
 
 ## Development
 
