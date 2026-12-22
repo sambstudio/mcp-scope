@@ -166,3 +166,23 @@ test("bad config fails fast with a clear message", () => {
   assert.match(r.stderr, /unknown key "alow"/);
   assert.ok(existsSync(logFile));
 });
+
+test("approve_unless: a safe value runs without asking, anything else asks", async () => {
+  const cfg = join(dir, "unless.yaml");
+  const log2 = join(dir, "unless.jsonl");
+  writeFileSync(cfg, `approve_unless:\n  run_query:\n    region: [EMEA]\nlog:\n  file: ${log2}\n`);
+  const asked = [];
+  const c = new Client({ name: "test", version: "1" }, { capabilities: { elicitation: {} } });
+  c.setRequestHandler(ElicitRequestSchema, async (req) => { asked.push(req.params.message); return { action: "decline", content: {} }; });
+  await c.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "--config", cfg, "--", process.execPath, fixture], stderr: "pipe" }));
+  const ok = await c.callTool({ name: "run_query", arguments: { sql: "select 1", region: "EMEA" } });
+  assert.equal(echoed(ok).region, "EMEA");
+  assert.equal(asked.length, 0);
+  const no = await c.callTool({ name: "run_query", arguments: { sql: "select 1", region: "US" } });
+  assert.match(text(no), /A person declined/);
+  assert.equal(asked.length, 1);
+  assert.match(asked[0], /"region": "US"/);
+  const tool = (await c.listTools()).tools.find((t) => t.name === "run_query");
+  assert.match(tool.description, /unless region is "EMEA"/);
+  await c.close();
+});

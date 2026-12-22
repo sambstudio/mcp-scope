@@ -34,7 +34,8 @@ export function report(tools: Tool[], config: ScopeConfig, label: string, config
       if (locks.length) notes.push(`locked: ${locks.join(", ")}`);
       const limits = Object.keys(policy.limits(t.name));
       if (limits.length) notes.push(`limited: ${limits.join(", ")}`);
-      if (policy.needsApproval(t.name, t)) notes.push("needs approval");
+      const approval = policy.approvalNote(t.name, t);
+      if (approval) notes.push(approval);
     }
     lines.push(`  ${t.name.padEnd(width)}  ${notes.join(" · ")}`);
   }

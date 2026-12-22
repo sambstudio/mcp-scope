@@ -1,0 +1,27 @@
+# GOWA (go-whatsapp-web-multidevice) v10.8.0, MCP at http://localhost:3000/mcp.
+# Run: npx @sambstudio/mcp-scope --config gowa-whatsapp.yaml --url http://localhost:3000/mcp --header 'Authorization: Basic ${GOWA_BASIC}'
+#
+# GOWA serves 8 tools, each with an `action` argument that picks one of 98 actions.
+# Six tools are marked destructive as a whole, so a client that asks before destructive
+# tools asks before every read too. Two that can write are marked not destructive
+# (whatsapp_send and whatsapp_newsletter).
+#
+# With this file, reads run without asking and everything else waits for a person.
+# An action GOWA adds later is not on a safe list, so it asks too.
+# Tested 2026-12-22 against v10.8.0 with no WhatsApp account signed in.
+
+approve_destructive: true      # ask for the six tools GOWA marks destructive...
+
+approve_unless:                # ...except when the action only reads
+  whatsapp_app: { action: [status] }
+  whatsapp_chat: { action: [list_chats, list_contacts, get_messages, list_labels] }
+  whatsapp_group: { action: [info, info_from_link, participants, join_requests] }
+  whatsapp_schedule: { action: [list, get] }
+  whatsapp_user: { action: [info, check, business_profile, avatar, my_privacy, my_groups, my_newsletters, my_contacts_detailed] }
+  whatsapp_newsletter: { action: [info, directory, messages, message_updates, live_updates_list] }
+
+approve: [whatsapp_send, whatsapp_message]   # sending, editing, deleting and reacting always ask
+
+log:
+  file: ./whatsapp-calls.jsonl
+  redact: [phone, "*_phone", message, caption]

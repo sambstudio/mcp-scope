@@ -48,10 +48,42 @@ export class Policy {
     return true;
   }
 
-  /** Pass the tool itself when you have it, so approve_destructive can read its annotations. */
-  needsApproval(tool: string, t?: Tool): boolean {
+  /** The safe values for a tool under approve_unless, if it has an entry. */
+  safeValues(tool: string): Record<string, unknown[]> | undefined {
+    return entryFor(this.config.approve_unless, tool);
+  }
+
+  /**
+   * Pass the tool itself when you have it, so approve_destructive can read its annotations,
+   * and the call's arguments when you have them, for approve_unless. Without arguments a
+   * tool under approve_unless counts as needing approval, which is the safe answer.
+   */
+  needsApproval(tool: string, t?: Tool, args?: Record<string, unknown>): boolean {
     if (matchesAny(tool, this.config.approve)) return true;
+    const safe = this.safeValues(tool);
+    // approve_unless decides for the tools it names, ahead of approve_destructive: a tool that
+    // does both reads and writes is marked destructive as a whole, and this is how you let its
+    // reads through.
+    if (safe) {
+      return !Object.entries(safe).every(
+        ([arg, values]) =>
+          args !== undefined &&
+          Object.prototype.hasOwnProperty.call(args, arg) &&
+          values.some((v) => JSON.stringify(v) === JSON.stringify(args[arg])),
+      );
+    }
     return this.config.approve_destructive === true && isDestructive(t);
+  }
+
+  /** How the approval rule reads for one tool, for descriptions and inspect. */
+  approvalNote(tool: string, t?: Tool): string | undefined {
+    const safe = this.safeValues(tool);
+    if (matchesAny(tool, this.config.approve) || (!safe && this.needsApproval(tool, t))) return "needs approval";
+    if (!safe) return undefined;
+    const when = Object.entries(safe)
+      .map(([arg, values]) => `${arg} is ${values.map((v) => JSON.stringify(v)).join(" or ")}`)
+      .join(" and ");
+    return `needs approval unless ${when}`;
   }
 
   locks(tool: string): Record<string, unknown> {
@@ -92,8 +124,13 @@ export class Policy {
     }
 
     let description = tool.description;
-    if (this.needsApproval(tool.name, tool)) {
-      description = `${description ?? ""}${description ? "\n\n" : ""}A person must approve each call to this tool before it runs.`;
+    const note = this.approvalNote(tool.name, tool);
+    if (note) {
+      const rule =
+        note === "needs approval"
+          ? "A person must approve each call to this tool before it runs."
+          : `A person must approve each call to this tool before it runs, ${note.replace("needs approval ", "")}.`;
+      description = `${description ?? ""}${description ? "\n\n" : ""}${rule}`;
     }
     return { ...tool, inputSchema: schema, ...(description !== undefined ? { description } : {}) };
   }

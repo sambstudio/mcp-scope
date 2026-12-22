@@ -194,3 +194,45 @@ test("approve_destructive must be true or false", () => {
   assert.equal(validate({ approve_destructive: true }).approve_destructive, true);
   assert.throws(() => validate({ approve_destructive: "yes" }), /approve_destructive must be true or false/);
 });
+
+test("approve_unless asks unless every listed argument has a safe value", () => {
+  const p = new Policy({ approve_unless: { whatsapp_chat: { action: ["list_chats", "get_messages"] } } });
+  assert.equal(p.needsApproval("whatsapp_chat", undefined, { action: "list_chats" }), false);
+  assert.equal(p.needsApproval("whatsapp_chat", undefined, { action: "get_messages", chat: "x" }), false);
+  assert.equal(p.needsApproval("whatsapp_chat", undefined, { action: "delete_chat" }), true);
+  assert.equal(p.needsApproval("whatsapp_chat", undefined, { action: "a_new_action" }), true, "an action added later asks");
+  assert.equal(p.needsApproval("whatsapp_chat", undefined, {}), true, "a missing argument asks");
+  assert.equal(p.needsApproval("whatsapp_chat"), true, "no arguments known: asks");
+  assert.equal(p.needsApproval("other_tool", undefined, { action: "x" }), false);
+});
+
+test("approve_unless with two arguments needs both safe, and matches values exactly", () => {
+  const p = new Policy({ approve_unless: { kubectl_generic: { command: ["get", "describe"], namespace: ["dev"] } } });
+  assert.equal(p.needsApproval("kubectl_generic", undefined, { command: "get", namespace: "dev" }), false);
+  assert.equal(p.needsApproval("kubectl_generic", undefined, { command: "get", namespace: "prod" }), true);
+  assert.equal(p.needsApproval("kubectl_generic", undefined, { command: "GET", namespace: "dev" }), true);
+  assert.equal(p.needsApproval("kubectl_generic", undefined, { command: ["get"], namespace: "dev" }), true);
+});
+
+test("approve_unless lets reads through a tool the server marks destructive; approve still always asks", () => {
+  const chat = { name: "whatsapp_chat", inputSchema: { type: "object" }, annotations: { destructiveHint: true } };
+  const p = new Policy({ approve_destructive: true, approve_unless: { whatsapp_chat: { action: ["list_chats"] } } });
+  assert.equal(p.needsApproval("whatsapp_chat", chat, { action: "list_chats" }), false);
+  assert.equal(p.needsApproval("whatsapp_chat", chat, { action: "archive" }), true);
+  const q = new Policy({ approve: ["whatsapp_chat"], approve_unless: { whatsapp_chat: { action: ["list_chats"] } } });
+  assert.equal(q.needsApproval("whatsapp_chat", chat, { action: "list_chats" }), true);
+});
+
+test("approve_unless is written into the description and the inspect note", () => {
+  const p = new Policy({ approve_unless: { whatsapp_chat: { action: ["list_chats", "get_messages"] } } });
+  const t = p.present({ name: "whatsapp_chat", description: "Chats.", inputSchema: { type: "object", properties: { action: { type: "string" } } } });
+  assert.match(t.description, /must approve each call to this tool before it runs, unless action is "list_chats" or "get_messages"\./);
+  assert.equal(p.approvalNote("whatsapp_chat"), 'needs approval unless action is "list_chats" or "get_messages"');
+});
+
+test("approve_unless must name arguments and non-empty value lists", () => {
+  assert.throws(() => validate({ approve_unless: { t: {} } }), /must map argument names to lists of safe values/);
+  assert.throws(() => validate({ approve_unless: { t: { action: [] } } }), /must be a list of the values/);
+  assert.throws(() => validate({ approve_unless: { t: { action: "list" } } }), /must be a list of the values/);
+  assert.doesNotThrow(() => validate({ approve_unless: { "chat_*": { action: ["list"] } } }));
+});

@@ -16,6 +16,8 @@ export type ScopeConfig = {
   limit?: Record<string, Record<string, Limit>>;
   approve?: string[];
   approve_destructive?: boolean;
+  /** Per tool: ask a person unless each listed argument has one of the listed values. */
+  approve_unless?: Record<string, Record<string, unknown[]>>;
   log?: { file?: string; redact?: string[]; args?: boolean };
 };
 
@@ -53,7 +55,7 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
   };
   if (!isObj(raw)) fail("must be an object");
   const c = raw as Record<string, unknown>;
-  const known = new Set(["tools", "lock", "limit", "approve", "approve_destructive", "log"]);
+  const known = new Set(["tools", "lock", "limit", "approve", "approve_destructive", "approve_unless", "log"]);
   for (const k of Object.keys(c)) if (!known.has(k)) fail(`unknown key "${k}"`);
 
   if (c.tools !== undefined) {
@@ -98,6 +100,17 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
   if (c.approve !== undefined && !isStrList(c.approve)) fail("approve must be a list of tool names or patterns");
   if (c.approve_destructive !== undefined && typeof c.approve_destructive !== "boolean")
     fail("approve_destructive must be true or false");
+  if (c.approve_unless !== undefined) {
+    if (!isObj(c.approve_unless)) fail("approve_unless must map tool names to arguments");
+    for (const [tool, args] of Object.entries(c.approve_unless as object)) {
+      if (!isObj(args) || Object.keys(args).length === 0)
+        fail(`approve_unless.${tool} must map argument names to lists of safe values`);
+      for (const [arg, vals] of Object.entries(args as object)) {
+        if (!Array.isArray(vals) || vals.length === 0)
+          fail(`approve_unless.${tool}.${arg} must be a list of the values that don't need a person`);
+      }
+    }
+  }
   if (c.log !== undefined) {
     if (!isObj(c.log)) fail("log must be an object");
     const l = c.log as Record<string, unknown>;

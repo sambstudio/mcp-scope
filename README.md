@@ -125,6 +125,9 @@ limit:                      # bounds on arguments the agent does set
 
 approve: [write_file, "send_*"]   # a person says yes to each call
 approve_destructive: true          # and to every tool the server itself marks destructive
+approve_unless:                    # ask for these, except when every listed argument is a safe value
+  chat:
+    action: [list_chats, get_messages]
 
 log:
   file: ./mcp-scope.jsonl   # relative to this config file
@@ -145,6 +148,7 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [github-mcp-server: reads run, every write asks](examples/github-mcp-server.yaml)
 - [mcp-grafana: every tool the server marks destructive asks, the raw API tool only reads](examples/mcp-grafana.yaml)
 - [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
+- [WhatsApp (GOWA): reads run, every other action asks](examples/gowa-whatsapp.yaml), for a server that puts reads and writes in one tool
 
 ## What the agent sees
 
@@ -162,6 +166,8 @@ Those marks come from the server, so `approve_destructive` is only as good as th
 Approval uses MCP elicitation: the client shows the person the tool and the exact arguments and asks for a yes. Anything but a yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
 
 If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
+
+`approve_unless` is for a tool that does both, picked by an argument (`action: list_chats` reads, `action: delete` doesn't). The call asks unless every argument you list has one of its safe values. A value you didn't list asks, so an action the server adds later asks too. It decides for the tools it names ahead of `approve_destructive`, which is how a tool marked destructive as a whole gets its reads through; a tool named in `approve` still always asks. If your client also asks before tools marked destructive, it will keep asking for the reads: turn that off for this server and let mcp-scope do the asking.
 
 A yes proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
 
