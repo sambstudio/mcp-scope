@@ -1,0 +1,22 @@
+# mcp-grafana: reads run as before, updates and deletes wait for a person.
+# Server: mcp-grafana   (GRAFANA_URL and GRAFANA_SERVICE_ACCOUNT_TOKEN come from your environment)
+#
+# Tested 2026-12-22 against mcp-grafana v2.10.0 (88 tools, all still listed).
+# delete_annotation and update_dashboard asked first; a no stopped the call before
+# the server saw it; a client that can't ask was refused. grafana_api_request with
+# DELETE was refused, GET went through.
+#
+# Not tested: the alerting tools only register when a live Grafana answers. If you
+# use them, add alerting_rules_write (create, update and delete in one tool) to approve.
+#
+# The question is per tool, so every call to an update or delete tool asks.
+
+approve: ["update_*", "delete_*"]
+
+# The raw API tool can only read.
+limit:
+  grafana_api_request:
+    method: { enum: [GET] }
+
+log:
+  file: ./grafana-calls.jsonl

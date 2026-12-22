@@ -1,0 +1,17 @@
+# kintone: no delete tools, and every deploy waits for a person.
+# Server: npx -y @kintone/mcp-server   (KINTONE_BASE_URL and KINTONE_API_TOKEN come from your environment)
+#
+# Tested 2026-12-22 against @kintone/mcp-server 1.13.0 (21 tools): the agent sees 19.
+# kintone-delete-records was refused even when called by name. kintone-deploy-app
+# asked first, and a client that can't ask was refused.
+#
+# The other app-admin tools (add and update form fields, layout, general settings)
+# still run. Add them to approve if you want those to ask too.
+
+tools:
+  deny: ["kintone-delete-*"]   # hidden from the agent
+
+approve: [kintone-deploy-app]  # a person says yes to each deploy
+
+log:
+  file: ./kintone-calls.jsonl

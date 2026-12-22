@@ -137,7 +137,13 @@ It's still a check on the path, made just before the call. It can't catch a link
 
 Keys under `lock` and `limit` can be patterns too (`"github_*"`). The config is read from `--config`, then `$MCP_SCOPE_CONFIG`, then `./mcp-scope.yaml`. A typo in the config stops it from starting and says which key is wrong.
 
-See [`examples/`](examples/) for working configs: a project folder with approval, and [mcp-atlassian scoped to one Jira project](examples/mcp-atlassian.yaml), tested against the server.
+See [`examples/`](examples/) for working configs, each tested against the real server:
+
+- [A project folder](examples/files-with-approval.yaml), with writes held for a person (filesystem server)
+- [mcp-atlassian scoped to one Jira project](examples/mcp-atlassian.yaml)
+- [github-mcp-server: reads run, every write asks](examples/github-mcp-server.yaml)
+- [mcp-grafana: updates and deletes ask, the raw API tool only reads](examples/mcp-grafana.yaml)
+- [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
 
 ## What the agent sees
 

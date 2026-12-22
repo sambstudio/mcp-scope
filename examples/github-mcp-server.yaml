@@ -1,0 +1,69 @@
+# github-mcp-server: reads run as before, every write waits for a person.
+# Server: github-mcp-server stdio   (GITHUB_PERSONAL_ACCESS_TOKEN comes from your environment)
+#
+# `npx @sambstudio/mcp-scope install` writes a file like this for you. This one is
+# shorter: reads are matched by prefix, writes are listed by name.
+#
+# Tested 2026-12-22 against github-mcp-server v2.4.1 (default toolsets, 47 tools):
+# the agent sees all 47. The 27 reads run without asking. The 20 writes ask: a no on
+# merge_pull_request never reached GitHub, a yes did, and push_files from a client
+# that can't ask was refused.
+#
+# A write tool the server adds later stays hidden until you add it to both lists.
+# Your token's scopes are still the hard limit; this decides which calls need a yes.
+
+tools:
+  allow:
+    # Reads
+    - "get_*"
+    - "list_*"
+    - "search_*"
+    - issue_read
+    - pull_request_read
+    - ui_get
+    # Writes (each one asks, below)
+    - add_comment_to_pending_review
+    - add_issue_comment
+    - add_reply_to_pull_request_comment
+    - assign_copilot_to_issue
+    - create_branch
+    - create_or_update_file
+    - create_pull_request
+    - create_repository
+    - delete_file
+    - fork_repository
+    - issue_write
+    - merge_pull_request
+    - pull_request_review_write
+    - push_files
+    - request_copilot_review
+    - sub_issue_write
+    - update_issue_comment
+    - update_issue_status
+    - update_pull_request
+    - update_pull_request_branch
+
+approve:
+  - add_comment_to_pending_review
+  - add_issue_comment
+  - add_reply_to_pull_request_comment
+  - assign_copilot_to_issue
+  - create_branch
+  - create_or_update_file
+  - create_pull_request
+  - create_repository
+  - delete_file
+  - fork_repository
+  - issue_write
+  - merge_pull_request
+  - pull_request_review_write
+  - push_files
+  - request_copilot_review
+  - sub_issue_write
+  - update_issue_comment
+  - update_issue_status
+  - update_pull_request
+  - update_pull_request_branch
+
+log:
+  file: ./github-calls.jsonl
