@@ -18,13 +18,17 @@ Or put a scope in front of the servers you already have. Reading runs as before,
 npx @sambstudio/mcp-scope install
 ```
 
-![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
+![mcp-scope install: one command puts five servers in Claude Code and Cursor behind mcp-scope. Of 115 tools, 47 only read and 68 ask first. An agent's delete is declined and the file stays. One command undoes it.](media/install.gif)
+
+A real run on five servers, shortened. The question box is drawn: each app shows it differently.
 
 See the tools a server offers, and about how many tokens the list takes:
 
 ```
 npx @sambstudio/mcp-scope inspect -- npx -y @modelcontextprotocol/server-filesystem .
 ```
+
+![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
 
 The agent sees only the tools you pick, can't change the arguments you fix, stays inside your limits, waits for a person on the calls you choose, and every call goes in a log. No changes to the server or the client. It's one config file and one extra word in front of the server command.
 
