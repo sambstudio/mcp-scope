@@ -1,13 +1,18 @@
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   CallToolRequestSchema,
   CallToolResultSchema,
+  ElicitationCompleteNotificationSchema,
+  ElicitRequestSchema,
+  ElicitResultSchema,
+  ErrorCode,
   ListToolsRequestSchema,
+  McpError,
   ToolListChangedNotificationSchema,
   type CallToolResult,
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import { AppTransport } from "./app.js";
 import type { ScopeConfig } from "./config.js";
 import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
 import { approvalText, describePermit, END, loadPermit, REQUEST, WorkPermits } from "./permit.js";
@@ -33,7 +38,12 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     : undefined;
   let asking = false;
 
-  let upstream = await connectUpstream(target);
+  // A server that asks a person before it acts has to know whether it can. If mcp-scope kept that
+  // to itself, the server would take it that nobody can be asked, and some then act without asking.
+  const app = new AppTransport();
+  const { elicitation } = await app.capabilities();
+
+  let upstream = await connectUpstream(target, { elicitation });
   let closing = false;
   // The tools as the agent sees them, refreshed on every list.
   let shownTools = new Map<string, Tool>();
@@ -52,6 +62,13 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       shownTools = new Map(); // the marks may have changed too, so read them again before the next call
       await server.sendToolListChanged();
     });
+    if (elicitation) {
+      // The server's own questions go to the person as they are, and so do the answers coming back.
+      c.setRequestHandler(ElicitRequestSchema, (req, extra) =>
+        server.request({ method: "elicitation/create", params: req.params }, ElicitResultSchema, { signal: extra.signal, timeout }),
+      );
+      c.setNotificationHandler(ElicitationCompleteNotificationSchema, (n) => server.notification(n));
+    }
     c.onclose = () => {
       if (closing || c !== upstream) return;
       permits?.end("the server exited");
@@ -78,7 +95,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       if (!("url" in target) || !sessionLost(err)) throw err;
       if (used === upstream) {
         again ??= (async () => {
-          const fresh = await connectUpstream(target);
+          const fresh = await connectUpstream(target, { elicitation });
           upstream = fresh;
           watch(fresh);
           settle(used, 0); // close it now if nothing is waiting on it
@@ -237,6 +254,8 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       return result;
     } catch (err) {
       log.write({ tool, decision, ...(permit ? { permit } : {}), args: checked.args, ms: Date.now() - started, error: String(err) });
+      // The server wants the person to open a page first. The app needs the error as sent to show it.
+      if (err instanceof McpError && err.code === ErrorCode.UrlElicitationRequired) throw err;
       return refuse(`upstream error in "${tool}": ${err instanceof Error ? err.message : String(err)}`);
     }
   });
@@ -255,7 +274,8 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   process.on("SIGINT", () => void shutdown());
   process.on("SIGTERM", () => void shutdown());
 
-  await server.connect(new StdioServerTransport());
+  await server.connect(app);
+  if (process.stdin.readableEnded) return void shutdown(); // it left while the server was starting
   const all = await ask(listAllTools);
   const shown = await refresh();
   say(`serving ${shown.length} of ${all.length} tools from ${info?.name ?? "the server"}`);

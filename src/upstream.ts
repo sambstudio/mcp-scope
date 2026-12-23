@@ -3,9 +3,9 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { StreamableHTTPClientTransport, StreamableHTTPError } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { Transport } from "@modelcontextprotocol/sdk/shared/transport.js";
-import type { Tool } from "@modelcontextprotocol/sdk/types.js";
+import type { ClientCapabilities, Tool } from "@modelcontextprotocol/sdk/types.js";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.7.1";
 
 /** A server started here as a program, or one that's already running at an address. */
 export type Target =
@@ -40,10 +40,17 @@ function transportFor(t: Target, quiet?: boolean): Transport {
   });
 }
 
+type ConnectOptions = {
+  quiet?: boolean;
+  timeoutMs?: number;
+  /** How the app can ask a person, if it can. The server is told the same. */
+  elicitation?: ClientCapabilities["elicitation"];
+};
+
 /** Connect to the real MCP server, starting it first if it's a program. */
-export async function connectUpstream(t: Target, opts: { quiet?: boolean; timeoutMs?: number } = {}) {
+export async function connectUpstream(t: Target, opts: ConnectOptions = {}) {
   const transport = transportFor(t, opts.quiet);
-  const client = new Client({ name: "mcp-scope", version: VERSION }, { capabilities: {} });
+  const client = new Client({ name: "mcp-scope", version: VERSION }, { capabilities: opts.elicitation ? { elicitation: opts.elicitation } : {} });
   try {
     await client.connect(transport, opts.timeoutMs ? { timeout: opts.timeoutMs } : undefined);
   } catch (err) {

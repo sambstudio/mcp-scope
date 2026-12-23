@@ -14,7 +14,7 @@ const tools = [
   { name: "delete_task", description: "Delete a task.", inputSchema: { ...obj, properties: { id: { type: "number" } }, required: ["id"] } },
 ];
 
-export async function startHttp({ token, redirect } = {}) {
+export async function startHttp({ token, redirect, make } = {}) {
   const sessions = new Map();
   const calls = [];
   const seen = [];
@@ -31,12 +31,14 @@ export async function startHttp({ token, redirect } = {}) {
         return res.writeHead(404, { "content-type": "application/json" }).end('{"jsonrpc":"2.0","error":{"code":-32001,"message":"Session not found"},"id":null}');
       }
       t = new StreamableHTTPServerTransport({ sessionIdGenerator: randomUUID, onsessioninitialized: (s) => void sessions.set(s, t), onsessionclosed: (s) => void sessions.delete(s) });
-      const server = new Server({ name: "board", version: "1.0.0" }, { capabilities: { tools: {} } });
-      server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
-      server.setRequestHandler(CallToolRequestSchema, async (r) => {
-        calls.push(r.params);
-        return { content: [{ type: "text", text: JSON.stringify(r.params) }] };
-      });
+      const server = make?.() ?? new Server({ name: "board", version: "1.0.0" }, { capabilities: { tools: {} } });
+      if (!make) {
+        server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools }));
+        server.setRequestHandler(CallToolRequestSchema, async (r) => {
+          calls.push(r.params);
+          return { content: [{ type: "text", text: JSON.stringify(r.params) }] };
+        });
+      }
       await server.connect(t);
     }
     await t.handleRequest(req, res);

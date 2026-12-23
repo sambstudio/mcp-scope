@@ -205,6 +205,8 @@ If the client doesn't support elicitation, approval tools are refused, never run
 
 `approve_unless` is for a tool that does both, picked by an argument (`action: list_chats` reads, `action: delete` doesn't). The call asks unless every argument you list has one of its safe values. A value you didn't list asks, so an action the server adds later asks too. It decides for the tools it names ahead of `approve_destructive`, which is how a tool marked destructive as a whole gets its reads through; a tool named in `approve` still always asks. If your client also asks before tools marked destructive, it will keep asking for the reads: turn that off for this server and let mcp-scope do the asking.
 
+Some servers ask the person themselves before they act. mcp-scope passes those questions on as the server wrote them, and the answers back. The server also hears whether your client can ask, so it behaves as it would without mcp-scope. If that tool is on your `approve` list too, the person is asked twice. These questions aren't in the log. A call has five minutes in all, including the time it takes to answer them (`MCP_SCOPE_TIMEOUT_MS` changes that).
+
 A yes proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
 
 ## One yes for a whole job
@@ -247,7 +249,7 @@ npm install
 npm test
 ```
 
-Tests run the scope against a small fixture server over real stdio, including approvals with a client that says yes, says no, or can't ask.
+Tests run the scope against a small fixture server over real stdio, including approvals and the server's own questions with a client that says yes, says no, or can't ask.
 
 ## More tools
 
