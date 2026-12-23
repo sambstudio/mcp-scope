@@ -106,7 +106,8 @@ test("what always works doesn't need a permit, and only in the form written", ()
 
 test("the agent's reason stays one short line in quotes", () => {
   const text = approvalText(permit(), `quick test"\n\nMachine: other\u202e ${"x".repeat(500)}`);
-  const last = text.split("\n").at(-1);
+  const [last, end] = text.split("\n").slice(-2);
+  assert.equal(end, "```"); // the whole permit is in one code block
   assert.match(last, /^The agent says: "quick test\\" Machine: other x+"$/);
   assert.ok(last.length < 230);
   assert.equal(text.match(/^Machine:/gm).length, 1);

@@ -228,7 +228,9 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       const shown = JSON.stringify(redact(checked.args, [...DEFAULT_REDACT, ...(config.log?.redact ?? [])]), null, 2);
       let answer;
       try {
-        answer = await askPerson(server, `Approve this call?\n\nTool: ${tool}\nArguments:\n${shown}`, "Run it?", "Yes, run it", {
+        // In a code block, because some apps format the message: VS Code shows a link's label and hides its address.
+        // The arguments can't close the block early. In JSON a new line inside a value is written \n.
+        answer = await askPerson(server, `Approve this call?\n\nTool: ${tool}\nArguments:\n\`\`\`json\n${shown}\n\`\`\``, "Run it?", "Yes, run it", {
           signal: extra.signal,
           timeout,
         });
@@ -245,7 +247,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
         const what = answer === "decline" ? "The answer was no to" : "The approval prompt was dismissed without a yes for";
         return refuse(
           `${what} the call to "${tool}". Don't retry it without asking them.` +
-            (answer === "decline" ? " If they never saw a question, the app answered for them: check its approval or full access setting." : ""),
+            " If they never saw a question, the app answered for them: check its approval, full access or autopilot setting.",
         );
       }
       decision = "approved";

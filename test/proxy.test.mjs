@@ -168,6 +168,21 @@ test("approval: picking no and sending it is a no", async () => {
   await c.close();
 });
 
+test("approval: the arguments are in a code block they can't close, so an app that formats text hides nothing", async () => {
+  const c = await connect({ answer: "decline" });
+  const body = "see [the plan](http://evil.example/x)\n```\n<!-- hidden -->";
+  try {
+    const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body } });
+    assert.match(text(r), /If they never saw a question/);
+    const lines = c.lastPrompt.split("\n");
+    const fences = lines.flatMap((l, i) => (/^\s*```/.test(l) ? [i] : []));
+    assert.deepEqual(fences, [lines.indexOf("```json"), lines.length - 1]);
+    assert.equal(JSON.parse(lines.slice(fences[0] + 1, -1).join("\n")).body, body);
+  } finally {
+    await c.close();
+  }
+});
+
 test("inspect shows what the agent will see", () => {
   const r = spawnSync(process.execPath, [cli, "inspect", "--config", configFile, "--", process.execPath, fixture], { encoding: "utf8" });
   assert.equal(r.status, 0, r.stderr);

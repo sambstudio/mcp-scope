@@ -231,7 +231,7 @@ If the client doesn't support elicitation, approval tools are refused, never run
 
 Some servers ask the person themselves before they act. mcp-scope passes those questions on as the server wrote them, and the answers back. The server also hears whether your client can ask, so it behaves as it would without mcp-scope. If that tool is on your `approve` list too, the person is asked twice. These questions aren't in the log. A call has five minutes in all, including the time it takes to answer them (`MCP_SCOPE_TIMEOUT_MS` changes that).
 
-The question needs a choice because some clients say yes by themselves to one that doesn't. Codex does in its full access mode. With the choice, it answers no and the call is refused.
+The question needs a choice because some clients say yes by themselves to one that doesn't. Codex does in its full access mode. With the choice, it answers no and the call is refused. VS Code's Autopilot closes the question without showing it, and that's refused too.
 
 A yes still proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
 
