@@ -15,6 +15,7 @@ import {
 import { AppTransport } from "./app.js";
 import type { ScopeConfig } from "./config.js";
 import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
+import { checkNames, missingNote } from "./names.js";
 import { approvalText, describePermit, END, loadPermit, REQUEST, WorkPermits } from "./permit.js";
 import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, listAllTools, sessionLost, VERSION, type Target } from "./upstream.js";
@@ -274,10 +275,19 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   process.on("SIGINT", () => void shutdown());
   process.on("SIGTERM", () => void shutdown());
 
+  // Before the app hears from us: a rule with a misspelled name protects nothing, so don't serve without it.
+  const all = await ask(listAllTools);
+  const { errors, missing } = checkNames(config, all);
+  if (errors.length) {
+    closing = true;
+    await disconnect(upstream);
+    throw new Error(`not started, because a rule in the config wouldn't apply.\n  ${errors.join("\n  ")}`);
+  }
+
   await server.connect(app);
   if (process.stdin.readableEnded) return void shutdown(); // it left while the server was starting
-  const all = await ask(listAllTools);
   const shown = await refresh();
   say(`serving ${shown.length} of ${all.length} tools from ${info?.name ?? "the server"}`);
   if (config.tools?.read_only && !all.some(isReadOnly)) say(NO_MARKS);
+  if (missing.length) say(missingNote(missing));
 }

@@ -186,6 +186,16 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [WhatsApp (GOWA): reads run, every other action asks](examples/gowa-whatsapp.yaml), for a server that puts reads and writes in one tool
 - [Docker's MCP gateway](examples/docker-mcp-gateway.yaml): reads run, writes ask. [Using mcp-scope with Docker](docs/docker.md) covers the gateway and running Docker's images without it
 
+### Misspelled names
+
+A rule with a misspelled tool name protects nothing. If `deny`, `approve`, `approve_unless`, `lock` or `limit` names a tool the server doesn't have, and it looks like one it does have, mcp-scope doesn't start and says which name to fix:
+
+```
+tools.deny names "delete_recrods", and the server has no such tool. Did you mean "delete_records"?
+```
+
+Any other name that matches nothing gets a line in the client's log for this server, because some servers list fewer tools for some accounts. If your name is right and only looks like a typo, end it with `*`. `inspect` shows both, and exits 1 on the first kind, so you can run it in CI.
+
 ## What the agent sees
 
 - **Hidden tools** aren't listed. Calling one anyway returns an error.

@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
+import { checkNames, missingNote } from "./names.js";
 import { describePermit, loadPermit, WorkPermits } from "./permit.js";
 import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, estimateTokens, fill, listAllTools, type Target } from "./upstream.js";
@@ -25,6 +26,9 @@ export function report(tools: Tool[], config: ScopeConfig, label: string, config
     lines.push("No config found: every tool is passed through. Run `npx @sambstudio/mcp-scope init -- <server>` to write one.");
   }
   if (config.tools?.read_only && tools.length && !tools.some(isReadOnly)) lines.push(`Note: ${NO_MARKS}`);
+  const { errors, missing } = checkNames(config, tools);
+  for (const e of errors) lines.push(`Error: ${e} mcp-scope won't start until this is fixed.`);
+  if (missing.length) lines.push(`Note: ${missingNote(missing)}`);
   lines.push("");
 
   const width = Math.min(40, Math.max(4, ...tools.map((t) => t.name.length)));
@@ -95,6 +99,7 @@ export async function runInspect(config: ScopeConfig, target: Target, configPath
     const info = client.getServerVersion();
     const label = info ? `${info.name} ${info.version}` : nameOf(target);
     process.stdout.write(report(tools, config, label, configPath) + "\n");
+    if (checkNames(config, tools).errors.length) process.exitCode = 1;
   } finally {
     await disconnect(client);
   }
