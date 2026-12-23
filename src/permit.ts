@@ -183,7 +183,8 @@ const oneLine = (s: string) => s.replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim()
 
 export function approvalText(p: WorkPermit, reason: unknown): string {
   const said = typeof reason === "string" ? oneLine(reason) : "";
-  return `Approve this work permit?\n\n${describePermit(p)}\n\nAnything else is refused.${said ? `\n\nThe agent says: ${JSON.stringify(said)}` : ""}`;
+  // In a code block, because some apps format the message: a link would show its label and hide its address.
+  return `Approve this work permit?\n\n\`\`\`\n${describePermit(p)}\n\nAnything else is refused.${said ? `\n\nThe agent says: ${JSON.stringify(said)}` : ""}\n\`\`\``;
 }
 
 type Active = { id: string; permit: WorkPermit; wall: number; mono: bigint; calls: number; totals: Record<string, number>; timer: NodeJS.Timeout };
