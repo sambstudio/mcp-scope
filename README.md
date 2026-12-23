@@ -223,7 +223,7 @@ Any other name that matches nothing gets a line in the client's log for this ser
 
 Those marks come from the server, so `approve_destructive` is only as good as they are. A server that marks a write tool read-only gets that tool past it. For a server you don't trust, list the tools it may use under `tools.allow` and name the risky ones under `approve`: neither depends on the server's marks.
 
-Approval uses MCP elicitation: the client shows the person the tool and the exact arguments and asks for a yes. Anything but a yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
+Approval uses MCP elicitation: the client shows the person the tool and the exact arguments, and they pick No or Yes, run it. Anything but that yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
 
 If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
 
@@ -231,7 +231,9 @@ If the client doesn't support elicitation, approval tools are refused, never run
 
 Some servers ask the person themselves before they act. mcp-scope passes those questions on as the server wrote them, and the answers back. The server also hears whether your client can ask, so it behaves as it would without mcp-scope. If that tool is on your `approve` list too, the person is asked twice. These questions aren't in the log. A call has five minutes in all, including the time it takes to answer them (`MCP_SCOPE_TIMEOUT_MS` changes that).
 
-A yes proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
+The question needs a choice because some clients say yes by themselves to one that doesn't. Codex does in its full access mode. With the choice, it answers no and the call is refused.
+
+A yes still proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
 
 ## One yes for a whole job
 
@@ -253,7 +255,7 @@ One JSON line per call:
 {"ts":"2026-12-15T17:09:34.882Z","tool":"read_text_file","decision":"rejected","reasons":["head must be at most 200 (got 5000)"],"args":{"path":"/Users/you/project/docs/plan.txt","head":5000}}
 ```
 
-`decision` is one of `allowed`, `approved`, `blocked` (hidden tool), `rejected` (broke a limit or missing arguments), `declined` (a person said no) or `unapproved` (the client couldn't ask). Allowed calls also get `ms`, `is_error`, `result_chars` and `overridden` when a lock replaced the agent's value.
+`decision` is one of `allowed`, `approved`, `blocked` (hidden tool), `rejected` (broke a limit or missing arguments), `declined` (the answer was no) or `unapproved` (the client couldn't ask, or said yes without the person's choice). Allowed calls also get `ms`, `is_error`, `result_chars` and `overridden` when a lock replaced the agent's value.
 
 Arguments named like `*token*`, `*secret*`, `*password*`, `*api_key*`, `authorization` or `cookie` are logged as `[redacted]`, at any depth.
 

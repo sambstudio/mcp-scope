@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
+import { pick } from "./pick.mjs";
 import { ElicitationCompleteNotificationSchema, ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { startHttp } from "./http-server.mjs";
 import { askingServer, page, question } from "./asking-server.mjs";
@@ -78,13 +79,13 @@ test("a call that needs a page opened first comes back as that error, address in
 
 test("with the tool on approve, both ask, and a no to mcp-scope never reaches the server", async () => {
   const config = configFile("approve.yaml", "approve: [delete_thing]\n");
-  const yes = await app({ config, answer: (q) => ({ action: "accept", content: q.message === question.message ? { reason: "old" } : {} }) });
+  const yes = await app({ config, answer: (q) => (q.message === question.message ? { action: "accept", content: { reason: "old" } } : pick("accept", { params: q })) });
   assert.equal((await call(yes, "delete_thing")).deleted, true);
   assert.equal(yes.asked.length, 2);
   assert.match(yes.asked[0].message, /^Approve this call\?/);
   assert.equal(yes.asked[1].message, question.message);
   const no = await app({ config });
-  assert.match((await no.callTool({ name: "delete_thing", arguments: {} })).content[0].text, /A person declined/);
+  assert.match((await no.callTool({ name: "delete_thing", arguments: {} })).content[0].text, /The answer was no/);
   assert.equal(no.asked.length, 1);
 });
 

@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { pick } from "./pick.mjs";
 import { parse } from "yaml";
 import { validate } from "../dist/config.js";
 
@@ -37,7 +38,8 @@ async function connect({ answer } = {}) {
   const client = new Client({ name: "test", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
   if (answer) client.setRequestHandler(ElicitRequestSchema, async (req) => {
     client.lastPrompt = req.params.message;
-    return { action: answer, content: {} };
+    client.lastSchema = req.params.requestedSchema;
+    return typeof answer === "function" ? answer(req) : pick(answer, req);
   });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "--config", configFile, "--", process.execPath, fixture], stderr: "pipe" }));
   return client;
@@ -135,7 +137,33 @@ test("approval: a person says no", async () => {
   const c = await connect({ answer: "decline" });
   const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "x" } });
   assert.equal(r.isError, true);
-  assert.match(text(r), /A person declined/);
+  assert.match(text(r), /The answer was no/);
+  assert.equal(lastLog().decision, "declined");
+  await c.close();
+});
+
+test("approval: the question needs a choice, no comes first and nothing is picked for the person", async () => {
+  const c = await connect({ answer: "decline" });
+  await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "x" } });
+  assert.deepEqual(c.lastSchema, { type: "object", properties: { answer: { type: "string", title: "Run it?", enum: ["No", "Yes, run it"] } }, required: ["answer"] });
+  await c.close();
+});
+
+test("approval: an app that says yes without the person's choice doesn't get the call through", async () => {
+  const replies = [{ action: "accept" }, { action: "accept", content: {} }, { action: "accept", content: { answer: "yes" } }, { action: "accept", content: { answer: true } }];
+  for (const reply of replies) {
+    const c = await connect({ answer: () => reply });
+    const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "x" } });
+    assert.equal(r.isError, true, JSON.stringify(reply));
+    assert.equal(lastLog().decision, "unapproved", JSON.stringify(reply));
+    await c.close();
+  }
+});
+
+test("approval: picking no and sending it is a no", async () => {
+  const c = await connect({ answer: () => ({ action: "accept", content: { answer: "No" } }) });
+  const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body: "x" } });
+  assert.match(text(r), /The answer was no/);
   assert.equal(lastLog().decision, "declined");
   await c.close();
 });
@@ -179,7 +207,7 @@ test("approve_unless: a safe value runs without asking, anything else asks", asy
   assert.equal(echoed(ok).region, "EMEA");
   assert.equal(asked.length, 0);
   const no = await c.callTool({ name: "run_query", arguments: { sql: "select 1", region: "US" } });
-  assert.match(text(no), /A person declined/);
+  assert.match(text(no), /The answer was no/);
   assert.equal(asked.length, 1);
   assert.match(asked[0], /"region": "US"/);
   const tool = (await c.listTools()).tools.find((t) => t.name === "run_query");

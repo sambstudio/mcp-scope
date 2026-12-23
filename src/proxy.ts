@@ -27,6 +27,27 @@ const refuse = (text: string): CallToolResult => ({
   isError: true,
 });
 
+/**
+ * Ask a person, with a choice they have to make. A question with nothing to fill in isn't enough: Codex in full
+ * access mode says yes to those by itself, and nobody sees them. It says no to one that needs an answer.
+ * Only an accept that carries our own yes counts, so a client that accepts without showing the choice doesn't pass.
+ */
+async function askPerson(server: Server, message: string, title: string, yes: string, options: { signal: AbortSignal; timeout: number }) {
+  const no = "No";
+  const reply = await server.elicitInput(
+    {
+      mode: "form",
+      message,
+      requestedSchema: { type: "object", properties: { answer: { type: "string", title, enum: [no, yes] } }, required: ["answer"] },
+    },
+    options,
+  );
+  if (reply.action !== "accept") return reply.action;
+  if (reply.content?.answer === yes) return "yes";
+  return reply.content?.answer === no ? "decline" : "no answer";
+}
+const NO_ANSWER = "the app said yes without the person's answer";
+
 export async function runProxy(config: ScopeConfig, target: Target) {
   const policy = new Policy(config);
   const log = new CallLog(config.log);
@@ -144,11 +165,9 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     if (asking) return no("rejected", "a work permit is already waiting for a person");
     asking = true;
     try {
-      const answer = await server.elicitInput(
-        { mode: "form", message: approvalText(p, args?.reason), requestedSchema: { type: "object", properties: {} } },
-        { signal, timeout },
-      );
-      if (answer.action !== "accept") return no("declined", answer.action, "A person did not approve the work permit. Don't ask again unless they tell you to.");
+      const answer = await askPerson(server, approvalText(p, args?.reason), "Approve this work permit?", "Yes, approve it", { signal, timeout });
+      if (answer === "no answer") return no("unapproved", NO_ANSWER, `the work permit isn't approved: ${NO_ANSWER}`);
+      if (answer !== "yes") return no("declined", answer, "The work permit was not approved. Don't ask again unless a person tells you to.");
     } catch (err) {
       return no("unapproved", String(err), `asking for the work permit failed: ${String(err)}`);
     } finally {
@@ -209,22 +228,25 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       const shown = JSON.stringify(redact(checked.args, [...DEFAULT_REDACT, ...(config.log?.redact ?? [])]), null, 2);
       let answer;
       try {
-        answer = await server.elicitInput(
-          {
-            mode: "form",
-            message: `Approve this call?\n\nTool: ${tool}\nArguments:\n${shown}`,
-            requestedSchema: { type: "object", properties: {} },
-          },
-          { signal: extra.signal, timeout },
-        );
+        answer = await askPerson(server, `Approve this call?\n\nTool: ${tool}\nArguments:\n${shown}`, "Run it?", "Yes, run it", {
+          signal: extra.signal,
+          timeout,
+        });
       } catch (err) {
         log.write({ tool, decision: "unapproved", reasons: [String(err)], args: checked.args });
         return refuse(`approval for "${tool}" failed: ${String(err)}`);
       }
-      if (answer.action !== "accept") {
-        log.write({ tool, decision: "declined", reasons: [answer.action], args: checked.args });
-        const what = answer.action === "decline" ? "A person declined" : "The approval prompt was dismissed without a yes for";
-        return refuse(`${what} the call to "${tool}". Don't retry it without asking them.`);
+      if (answer === "no answer") {
+        log.write({ tool, decision: "unapproved", reasons: [NO_ANSWER], args: checked.args });
+        return refuse(`"${tool}" needs a person's approval, and ${NO_ANSWER}. Use an app that shows the question and lets them pick.`);
+      }
+      if (answer !== "yes") {
+        log.write({ tool, decision: "declined", reasons: [answer], args: checked.args });
+        const what = answer === "decline" ? "The answer was no to" : "The approval prompt was dismissed without a yes for";
+        return refuse(
+          `${what} the call to "${tool}". Don't retry it without asking them.` +
+            (answer === "decline" ? " If they never saw a question, the app answered for them: check its approval or full access setting." : ""),
+        );
       }
       decision = "approved";
     }

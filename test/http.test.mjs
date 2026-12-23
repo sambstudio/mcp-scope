@@ -8,6 +8,7 @@ import { spawn } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { pick } from "./pick.mjs";
 import { install, uninstall } from "../dist/install.js";
 import { startHttp } from "./http-server.mjs";
 
@@ -34,7 +35,7 @@ const save = (servers) => (writeFileSync(file, JSON.stringify({ mcpServers: serv
 const entry = (n) => JSON.parse(readFileSync(file, "utf8")).mcpServers[n];
 async function client(e, answer) {
   const c = new Client({ name: "t", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
-  if (answer) c.setRequestHandler(ElicitRequestSchema, async () => ({ action: answer, content: {} }));
+  if (answer) c.setRequestHandler(ElicitRequestSchema, async (req) => pick(answer, req));
   await c.connect(new StdioClientTransport({ command: e.command, args: e.args, env: { ...process.env, ...e.env }, stderr: "ignore" }));
   open.push(c);
   return c;

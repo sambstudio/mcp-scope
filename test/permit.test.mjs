@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { pick } from "./pick.mjs";
 import { validate } from "../dist/config.js";
 import { approvalText, checkRules, validatePermit, WorkPermits } from "../dist/permit.js";
 
@@ -131,7 +132,7 @@ function setup() {
 async function connect(config, answer) {
   const asked = [];
   const client = new Client({ name: "test", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
-  if (answer) client.setRequestHandler(ElicitRequestSchema, async (req) => { asked.push(req.params.message); return typeof answer === "function" ? answer() : { action: answer, content: {} }; });
+  if (answer) client.setRequestHandler(ElicitRequestSchema, async (req) => { asked.push(req.params.message); return typeof answer === "function" ? answer(req) : pick(answer, req); });
   await client.connect(new StdioClientTransport({ command: process.execPath, args: [cli, "--config", config, "--", process.execPath, machine], stderr: "pipe" }));
   const call = async (name, args = {}) => { const r = await client.callTool({ name, arguments: args }); return { text: r.content[0].text, error: Boolean(r.isError) }; };
   return { client, asked, call };
@@ -176,7 +177,7 @@ test("closing the app with a permit in force ends it in the log", async () => {
 });
 
 test("a no, a client that can't ask, and a wrong name leave the machine alone", async () => {
-  for (const [answer, args, msg] of [["decline", { permit: "drive" }, /did not approve/], ["cancel", { permit: "drive" }, /did not approve/], [undefined, { permit: "drive" }, /can't ask/], ["accept", { permit: "fly" }, /no work permit with that name/]]) {
+  for (const [answer, args, msg] of [["decline", { permit: "drive" }, /was not approved/], ["cancel", { permit: "drive" }, /was not approved/], [undefined, { permit: "drive" }, /can't ask/], ["accept", { permit: "fly" }, /no work permit with that name/]]) {
     const { client, call } = await connect(setup().config, answer);
     try {
       assert.match((await call("request_work_permit", args)).text, msg);
@@ -185,9 +186,21 @@ test("a no, a client that can't ask, and a wrong name leave the machine alone", 
   }
 });
 
+test("a yes without the person's choice doesn't start a permit", async () => {
+  for (const reply of [{ action: "accept" }, { action: "accept", content: {} }, { action: "accept", content: { answer: "No" } }]) {
+    const s = setup();
+    const { client, call } = await connect(s.config, () => reply);
+    try {
+      assert.match((await call("request_work_permit", { permit: "drive" })).text, /approved|asking for the work permit failed/);
+      assert.match((await call("drive", go)).text, /needs a work permit/);
+    } finally { await client.close(); }
+    assert.ok(!s.log().some((l) => l.decision === "permit_approved"));
+  }
+});
+
 test("asking twice at once shows one question", async () => {
   let release;
-  const { client, asked, call } = await connect(setup().config, () => new Promise((r) => (release = () => r({ action: "accept", content: {} }))));
+  const { client, asked, call } = await connect(setup().config, (req) => new Promise((r) => (release = () => r(pick("accept", req)))));
   try {
     const first = call("request_work_permit", { permit: "drive" });
     while (!release) await new Promise((r) => setTimeout(r, 10));
