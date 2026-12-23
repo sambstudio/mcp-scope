@@ -78,15 +78,16 @@ test("a limited argument can't be left to the server's default", () => {
 
 test("time runs out, and a clock set back doesn't stretch it", (t) => {
   const ended = [];
+  const real = Date.now;
+  t.after(() => { Date.now = real; });
   const p = permit();
   for (const move of [5 * 60_000, -10_000]) {
-    t.mock.timers.enable({ apis: ["Date"], now: 1e12 });
+    Date.now = () => 1e12;
     const w = new WorkPermits({ permits: [p] }, (_id, _p, reason) => ended.push(reason));
     w.start(p);
     assert.equal(w.use("drive", { speed: 0, seconds: 1 }).ok, true);
-    t.mock.timers.setTime(1e12 + move);
+    Date.now = () => 1e12 + move;
     assert.match(why(w.use("drive", { speed: 0, seconds: 1 })), /none is in force/);
-    t.mock.timers.reset();
   }
   assert.deepEqual(ended, ["time ran out", "time ran out"]);
 });
