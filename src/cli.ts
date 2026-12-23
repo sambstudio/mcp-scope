@@ -10,13 +10,14 @@ const HELP = `mcp-scope ${VERSION}
 Put a scope in front of any MCP server: fewer tools, fixed arguments, approvals, a log.
 
 Set it up
-  mcp-scope install                put it in front of the servers in Claude Desktop, Claude Code and Cursor
+  mcp-scope install                put it in front of the servers in Claude Code, Claude Desktop, Cursor,
+                                   Codex and VS Code
   mcp-scope install --dry-run      show what would change, and change nothing
   mcp-scope uninstall              put everything back
 
-  --app <name>      only claude-desktop, claude-code or cursor
+  --app <name>      only claude-code, claude-desktop, cursor, codex or vscode
   --server <name>   only this server
-  --file <path>     another settings file with "mcpServers" in it
+  --file <path>     another settings file, like .mcp.json or .vscode/mcp.json
 
 By hand
   mcp-scope [--config file] -- <server command> [args...]    run the server behind the scope

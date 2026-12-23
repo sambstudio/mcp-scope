@@ -22,7 +22,7 @@ Put everything back:
 npx @sambstudio/mcp-scope uninstall
 ```
 
-macOS and Linux only for now. Tested with Claude Code; Claude Desktop and Cursor use the same settings format.
+macOS and Linux only for now. Tested on a Mac with Claude Code, VS Code (1.151) and Codex in the terminal (0.179 alpha). Claude Desktop and Cursor use the same settings format as Claude Code. The ChatGPT app, Codex's editor extension and Copilot's command line share these settings files too, but I haven't tested them.
 
 `install` won't refuse the read in the demo by itself: it lets reads run and asks about the rest. The demo also has [a rule that keeps the agent in one folder](examples/one-folder.yaml), which you add.
 
@@ -71,7 +71,7 @@ It goes by the server's own marks, so it's only as good as they are. A tool with
 npx @sambstudio/mcp-scope install
 ```
 
-It finds the MCP servers you already have in Claude Code, Claude Desktop and Cursor, and puts a scope in front of each one:
+It finds the MCP servers you already have in Claude Code, Claude Desktop, Cursor, Codex and VS Code, and puts a scope in front of each one:
 
 - **Reading runs as before.** Tools that clearly only read, like `get_issue` or `list_directory`.
 - **Everything else asks you first.** Writes, deletes, sends, and any tool it can't be sure about.
@@ -95,13 +95,16 @@ Restart the app and you're done. To put everything back:
 npx @sambstudio/mcp-scope uninstall
 ```
 
-`install --dry-run` shows what would change and changes nothing. `--app cursor` or `--server files` picks one. `--file <path>` works on any other settings file with `mcpServers` in it.
+`install --dry-run` shows what would change and changes nothing. `--app cursor` or `--server files` picks one (the apps are `claude-code`, `claude-desktop`, `cursor`, `codex` and `vscode`). `--file <path>` works on another settings file, like a project's `.mcp.json`, `.vscode/mcp.json` or `.codex/config.toml`.
+
+Only the command and arguments of each server change. Comments and every other setting stay as they are, and `uninstall` takes the change out again.
 
 Before you rely on it:
 
 - **If your app can't show the question, the call is refused.** Those tools won't work there until you take them off the `approve` list in the rules file.
 - **Servers that need you to sign in aren't covered.** Ones on your computer are, and so are ones at an address, with no sign-in or with a token in your settings.
-- **Also not covered:** servers of the older kind (SSE), Claude Code servers set up for a single project, and connectors and extensions added inside Claude Desktop. Install names what it finds, except those last ones.
+- **Also not covered:** servers of the older kind (SSE), Claude Code servers set up for a single project, and connectors and extensions added inside Claude Desktop. In Codex, servers at an address. In VS Code, servers in a profile other than the default one, ones it runs in a sandbox, and ones at an address that use a value VS Code asks you for. Install names what it finds, except those Claude Desktop ones.
+- **Codex and VS Code have their own question too.** You may be asked twice: first by the app, then by mcp-scope with the full arguments.
 - **Reading or not is judged from the tool's name and the server's own label.** Look over the rules file. A tool that only reads the web can still send something out in the address it opens.
 - **Tools a server adds later stay hidden** until you add them to the rules file.
 - It starts or connects to each server briefly to read its tools, and leaves alone any that don't answer.
