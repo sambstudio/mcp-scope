@@ -8,6 +8,7 @@ import { spawnSync } from "node:child_process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { pick } from "./pick.mjs";
 import { install, uninstall, safeRules } from "../dist/install.js";
 import { readingTools } from "../dist/classify.js";
 import { validate } from "../dist/config.js";
@@ -99,7 +100,7 @@ test("behind the installed entry, reading runs and the rest waits for a yes", as
   const e = read(cursor).mcpServers.issues;
   const connect = async (answer) => {
     const c = new Client({ name: "t", version: "1" }, { capabilities: answer ? { elicitation: {} } : {} });
-    if (answer) c.setRequestHandler(ElicitRequestSchema, async () => ({ action: answer, content: {} }));
+    if (answer) c.setRequestHandler(ElicitRequestSchema, async (req) => pick(answer, req));
     await c.connect(new StdioClientTransport({ ...e, stderr: "ignore" }));
     return c;
   };
