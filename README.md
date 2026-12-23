@@ -6,21 +6,31 @@
 
 Decide what an AI agent can do with any MCP server: which tools it sees, which arguments it can set, and which calls wait for your yes. You can log every call too.
 
-Let it read but not write, with no config file:
+![A planted note in the meeting notes tells an agent to copy the salary file into shared docs. Straight to the server, it works. Through mcp-scope, the read is refused, a person declines the write, and nothing changes.](media/planted-note.gif)
 
-```
-npx @sambstudio/mcp-scope --read-only -- <server command>
-```
+The server and its answers are real. The agent is scripted to obey the note, the question box is drawn, and the names and salaries are made up. In a real run, Claude Haiku 5.5 caught a longer version of this note. The scope is for the time a model doesn't. [The 60-second version](https://sambstudio.com/oss/mcp-scope/).
 
-Or put a scope in front of the servers you already have. Reading runs as before, everything else asks you first:
+Put a scope in front of the servers you already have. Reading runs as before, everything else asks you first:
 
 ```
 npx @sambstudio/mcp-scope install
 ```
 
-![mcp-scope install: one command puts five servers in Claude Code and Cursor behind mcp-scope. Of 115 tools, 47 only read and 68 ask first. An agent's delete is declined and the file stays. One command undoes it.](media/install.gif)
+Put everything back:
 
-A real run on five servers, shortened. The question box is drawn: each app shows it differently.
+```
+npx @sambstudio/mcp-scope uninstall
+```
+
+macOS and Linux only for now. Tested with Claude Code; Claude Desktop and Cursor use the same settings format.
+
+`install` won't refuse the read in the demo by itself: it lets reads run and asks about the rest. The demo also has [a rule that keeps the agent in one folder](examples/one-folder.yaml), which you add.
+
+Let a server read but not write, with no config file:
+
+```
+npx @sambstudio/mcp-scope --read-only -- <server command>
+```
 
 See the tools a server offers, and about how many tokens the list takes:
 
@@ -31,8 +41,6 @@ npx @sambstudio/mcp-scope inspect -- npx -y @modelcontextprotocol/server-filesys
 ![mcp-scope inspect: the filesystem server's 16 tools cut to 5, about 70% fewer tokens](media/inspect.gif)
 
 The agent sees only the tools you pick, can't change the arguments you fix, stays inside your limits, waits for a person on the calls you choose, and every call goes in a log. No changes to the server or the client. It's one config file and one extra word in front of the server command.
-
-**Watch the 60-second demo:** a planted note in a doc tells an agent to copy a salary file into shared docs. Straight to the server, it works. Through mcp-scope, it doesn't. [sambstudio.com/oss/mcp-scope](https://sambstudio.com/oss/mcp-scope/)
 
 ## Why
 
@@ -77,6 +85,10 @@ Claude Code
   Backup: ~/.mcp-scope/backups/claude-code-2026-12-21T14-47-20-009Z.json
 ```
 
+![mcp-scope install: one command puts five servers in Claude Code and Cursor behind mcp-scope. Of 115 tools, 47 only read and 68 ask first. An agent's delete is declined and the file stays. One command undoes it.](media/install.gif)
+
+A real run on five servers, shortened. The question box is drawn: each app shows it differently.
+
 Restart the app and you're done. To put everything back:
 
 ```
@@ -94,7 +106,8 @@ Before you rely on it:
 - **Tools a server adds later stay hidden** until you add them to the rules file.
 - It starts or connects to each server briefly to read its tools, and leaves alone any that don't answer.
 - The backups hold whatever tokens were in your settings file. Only your user can read them.
-- macOS and Linux only for now. Tested with Claude Code; Claude Desktop and Cursor use the same settings format.
+
+If this saved you, a star helps others find it.
 
 ## Set it up by hand
 
@@ -175,6 +188,7 @@ Keys under `lock` and `limit` can be patterns too (`"github_*"`). The config is 
 
 See [`examples/`](examples/) for working configs, each tested against the real server:
 
+- [One folder](examples/one-folder.yaml), the rules from the demo at the top (filesystem server)
 - [A project folder](examples/files-with-approval.yaml), with writes held for a person (filesystem server)
 - [mcp-atlassian scoped to one Jira project](examples/mcp-atlassian.yaml)
 - [github-mcp-server: reads run, every write asks](examples/github-mcp-server.yaml)
