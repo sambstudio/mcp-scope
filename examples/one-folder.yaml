@@ -1,0 +1,24 @@
+# The rules from the demo at the top of the README: the agent works in one folder, and every write waits for a person.
+# Server: npx -y @modelcontextprotocol/server-filesystem /path/to/project
+
+tools:
+  allow:
+    - read_text_file
+    - search_files
+    - write_file
+
+lock:
+  search_files:
+    path: /path/to/project/docs
+
+# ".." and links are resolved first, so docs/../private is caught.
+limit:
+  read_text_file:
+    path: { within: /path/to/project/docs }
+  write_file:
+    path: { within: /path/to/project/docs }
+
+approve: [write_file]
+
+log:
+  file: ./mcp-scope.jsonl
