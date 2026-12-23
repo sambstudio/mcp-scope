@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { resolve, extname, dirname, isAbsolute } from "node:path";
 import { parse as parseYaml } from "yaml";
+import { validateRules, type PermitConfig } from "./permit.js";
 
 export type Limit = {
   min?: number;
@@ -19,6 +20,8 @@ export type ScopeConfig = {
   approve_destructive?: boolean;
   /** Per tool: ask a person unless each listed argument has one of the listed values. */
   approve_unless?: Record<string, Record<string, unknown[]>>;
+  /** Work permits: a person approves a whole job once. Replaces the approve settings. */
+  permit?: PermitConfig;
   log?: { file?: string; redact?: string[]; args?: boolean };
 };
 
@@ -42,6 +45,7 @@ export function loadConfig(path: string | undefined): ScopeConfig {
   if (config.log?.file && !isAbsolute(config.log.file)) {
     config.log.file = resolve(dirname(path), config.log.file);
   }
+  if (config.permit) config.permit.files = config.permit.files.map((f) => resolve(dirname(path), f));
   return config;
 }
 
@@ -56,7 +60,7 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
   };
   if (!isObj(raw)) fail("must be an object");
   const c = raw as Record<string, unknown>;
-  const known = new Set(["tools", "lock", "limit", "approve", "approve_destructive", "approve_unless", "log"]);
+  const known = new Set(["tools", "lock", "limit", "approve", "approve_destructive", "approve_unless", "permit", "log"]);
   for (const k of Object.keys(c)) if (!known.has(k)) fail(`unknown key "${k}"`);
 
   if (c.tools !== undefined) {
@@ -115,6 +119,15 @@ export function validate(raw: unknown, where = "config"): ScopeConfig {
           fail(`approve_unless.${tool}.${arg} must be a list of the values that don't need a person`);
       }
     }
+  }
+  if (c.permit !== undefined) {
+    if (!isObj(c.permit)) fail("permit must be an object with files");
+    const p = c.permit as Record<string, unknown>;
+    for (const k of Object.keys(p)) if (k !== "files" && k !== "always") fail(`permit: unknown key "${k}"`);
+    if (!isStrList(p.files) || p.files.length === 0) fail("permit.files must list at least one work permit file");
+    if (p.always !== undefined) validateRules(p.always, `${where}: permit.always`);
+    for (const k of ["approve", "approve_destructive", "approve_unless"])
+      if (c[k] !== undefined) fail(`use permit or ${k}, not both: a permit is the approval`);
   }
   if (c.log !== undefined) {
     if (!isObj(c.log)) fail("log must be an object");

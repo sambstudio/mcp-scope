@@ -182,6 +182,7 @@ See [`examples/`](examples/) for working configs, each tested against the real s
 - [kintone: no delete tools, every deploy asks](examples/kintone-mcp-server.yaml)
 - [Prometheus: reads run, no shutdown, a reload asks](examples/prometheus-mcp.yaml)
 - [ros-mcp-server: every command to the robot asks, canceling one doesn't](examples/ros-mcp-server.yaml)
+- [A robot](examples/work-permits/robot.yaml) and [a factory line](examples/work-permits/factory.yaml) on [work permits](docs/work-permits.md): one yes for the whole job
 - [WhatsApp (GOWA): reads run, every other action asks](examples/gowa-whatsapp.yaml), for a server that puts reads and writes in one tool
 - [Docker's MCP gateway](examples/docker-mcp-gateway.yaml): reads run, writes ask. [Using mcp-scope with Docker](docs/docker.md) covers the gateway and running Docker's images without it
 
@@ -205,6 +206,18 @@ If the client doesn't support elicitation, approval tools are refused, never run
 `approve_unless` is for a tool that does both, picked by an argument (`action: list_chats` reads, `action: delete` doesn't). The call asks unless every argument you list has one of its safe values. A value you didn't list asks, so an action the server adds later asks too. It decides for the tools it names ahead of `approve_destructive`, which is how a tool marked destructive as a whole gets its reads through; a tool named in `approve` still always asks. If your client also asks before tools marked destructive, it will keep asking for the reads: turn that off for this server and let mcp-scope do the asking.
 
 A yes proves the client answered, not that a person did. mcp-scope can't tell a person clicking from a client that accepts every prompt on its own. Use it with a client that shows the prompt to a person.
+
+## One yes for a whole job
+
+For a machine, asking about every command wears people out. A work permit asks once: this job, these limits, this long.
+
+```yaml
+permit:
+  files: [./robot-drive.yaml]        # the job, the speed and time limits, how long it's good for
+  always: { cancel_action_goal: any } # stopping never waits for a person
+```
+
+See [agent work permits](docs/work-permits.md) for the format, with a robot and a factory line, both simulated. It isn't a safety system.
 
 ## The log
 

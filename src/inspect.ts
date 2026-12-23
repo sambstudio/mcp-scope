@@ -1,5 +1,6 @@
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
+import { describePermit, loadPermit, WorkPermits } from "./permit.js";
 import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, estimateTokens, fill, listAllTools, type Target } from "./upstream.js";
 
@@ -9,8 +10,9 @@ const n = (x: number) => x.toLocaleString("en-US");
 
 export function report(tools: Tool[], config: ScopeConfig, label: string, configPath?: string): string {
   const policy = new Policy(config);
-  const kept = tools.filter((t) => policy.isAllowed(t.name, t));
-  const presented = kept.map((t) => policy.present(t));
+  const permits = config.permit ? new WorkPermits({ permits: config.permit.files.map(loadPermit), always: config.permit.always }) : undefined;
+  const kept = tools.filter((t) => policy.isAllowed(t.name, t) && permits?.kind(t.name, t) !== "none");
+  const presented = [...kept.map((t) => policy.present(t)), ...(permits?.tools() ?? [])];
   const before = estimateTokens(tools);
   const after = estimateTokens(presented);
   const cut = before ? Math.round((1 - after / before) * 100) : 0;
@@ -30,6 +32,7 @@ export function report(tools: Tool[], config: ScopeConfig, label: string, config
     const notes: string[] = [];
     if (policy.hiddenByReadOnly(t.name, t)) notes.push("hidden: not marked read-only");
     else if (!policy.isAllowed(t.name, t)) notes.push("hidden");
+    else if (permits?.kind(t.name, t) === "none") notes.push("hidden: on no work permit");
     else {
       notes.push("shown");
       const locks = Object.keys(policy.locks(t.name));
@@ -38,9 +41,13 @@ export function report(tools: Tool[], config: ScopeConfig, label: string, config
       if (limits.length) notes.push(`limited: ${limits.join(", ")}`);
       const approval = policy.approvalNote(t.name, t);
       if (approval) notes.push(approval);
+      const kind = permits?.kind(t.name, t);
+      if (kind === "permit") notes.push("needs a work permit");
+      if (kind === "always") notes.push("works without a permit");
     }
     lines.push(`  ${t.name.padEnd(width)}  ${notes.join(" · ")}`);
   }
+  for (const p of permits?.permits.values() ?? []) lines.push("", `Work permit "${p.name}"`, ...describePermit(p).split("\n").map((l) => (l ? `  ${l}` : l)));
   lines.push("");
   lines.push("Tokens are an estimate (characters / 4) of the tool definitions a client sends the model on every turn.");
   return lines.join("\n");

@@ -1,0 +1,19 @@
+# The robot keeps rolling for a moment after the last command, so it travels farther than speed times
+# seconds. On turtlesim, 1 second at speed 1 moved it 1.9 meters.
+
+work_permit: 1
+name: drive-forward
+job: Drive forward, slowly, for up to 4 seconds
+machine: turtle1 (simulated)
+minutes: 5
+calls: 3
+allow:
+  publish_for_durations:
+    topic: { enum: [/turtle1/cmd_vel] }
+    msg_type: { enum: [geometry_msgs/msg/Twist] }
+    messages.*.linear.x: { min: 0, max: 1 }       # speed, meters a second
+    messages.*.linear.y: { enum: [0] }
+    messages.*.linear.z: { enum: [0] }
+    messages.*.angular.*: { enum: [0] }
+    durations.*: { min: 0, max: 2, total: 4 }     # seconds, 4 for the whole job
+    rate_hz: { enum: [10] }

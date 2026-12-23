@@ -4,12 +4,14 @@ import { matchesAny } from "./policy.js";
 
 export const DEFAULT_REDACT = ["*token*", "*secret*", "*password*", "*api_key*", "*apikey*", "authorization", "cookie"];
 
-export type Decision = "allowed" | "blocked" | "rejected" | "approved" | "declined" | "unapproved";
+export type Decision = "allowed" | "blocked" | "rejected" | "approved" | "declined" | "unapproved" | "permitted" | "permit_approved" | "permit_ended";
 
 export type Entry = {
   ts: string;
   tool: string;
   decision: Decision;
+  /** The work permit the call ran under. */
+  permit?: string;
   reasons?: string[];
   args?: unknown;
   overridden?: string[];

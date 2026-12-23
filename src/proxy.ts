@@ -10,6 +10,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js";
 import type { ScopeConfig } from "./config.js";
 import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
+import { approvalText, describePermit, END, loadPermit, REQUEST, WorkPermits } from "./permit.js";
 import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
 import { connectUpstream, disconnect, listAllTools, sessionLost, VERSION, type Target } from "./upstream.js";
 
@@ -24,6 +25,13 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   const policy = new Policy(config);
   const log = new CallLog(config.log);
   const timeout = Number(process.env.MCP_SCOPE_TIMEOUT_MS ?? 300_000);
+  // Read once, here: changing the files while we run changes nothing.
+  const permits = config.permit
+    ? new WorkPermits({ permits: config.permit.files.map(loadPermit), always: config.permit.always }, (id, p, why) =>
+        log.write({ tool: p.name, decision: "permit_ended", permit: id, reasons: [why] }),
+      )
+    : undefined;
+  let asking = false;
 
   let upstream = await connectUpstream(target);
   let closing = false;
@@ -46,6 +54,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
     });
     c.onclose = () => {
       if (closing || c !== upstream) return;
+      permits?.end("the server exited");
       say("upstream server exited");
       process.exit(0);
     };
@@ -94,10 +103,42 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   const refresh = async () => {
     const next = new Map<string, Tool>();
     for (const t of await ask(listAllTools)) {
-      if (policy.isAllowed(t.name, t)) next.set(t.name, policy.present(t));
+      if (!policy.isAllowed(t.name, t)) continue;
+      const kind = permits?.kind(t.name, t);
+      if (kind === "none" || (permits && (t.name === REQUEST || t.name === END))) continue;
+      const shown = policy.present(t);
+      if (kind === "permit") shown.description = `${shown.description ?? ""}${shown.description ? "\n\n" : ""}Needs a work permit.`;
+      next.set(t.name, shown);
     }
     shownTools = next;
-    return [...next.values()];
+    return [...next.values(), ...(permits?.tools() ?? [])];
+  };
+
+  const requestPermit = async (args: Record<string, unknown> | undefined, signal: AbortSignal): Promise<CallToolResult> => {
+    const p = permits!.permits.get(String(args?.permit));
+    const no = (decision: "rejected" | "unapproved" | "declined", why: string, text = why) => {
+      log.write({ tool: REQUEST, decision, reasons: [why], args });
+      return refuse(text);
+    };
+    if (!p) return no("rejected", `there is no work permit with that name. Use one of: ${[...permits!.permits.keys()].join(", ")}`);
+    if (!server.getClientCapabilities()?.elicitation)
+      return no("unapproved", "client cannot ask for approval", "a person has to approve the work permit, and this client can't ask them (no elicitation support)");
+    if (asking) return no("rejected", "a work permit is already waiting for a person");
+    asking = true;
+    try {
+      const answer = await server.elicitInput(
+        { mode: "form", message: approvalText(p, args?.reason), requestedSchema: { type: "object", properties: {} } },
+        { signal, timeout },
+      );
+      if (answer.action !== "accept") return no("declined", answer.action, "A person did not approve the work permit. Don't ask again unless they tell you to.");
+    } catch (err) {
+      return no("unapproved", String(err), `asking for the work permit failed: ${String(err)}`);
+    } finally {
+      asking = false;
+    }
+    const id = permits!.start(p);
+    log.write({ tool: REQUEST, decision: "permit_approved", permit: id, args: { ...args, terms: p } });
+    return { content: [{ type: "text", text: `Approved. Work permit ${id} is in force.\n\n${describePermit(p)}\n\nHand it back with ${END} when the job is done.` }] };
   };
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: await refresh() }));
@@ -105,8 +146,13 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   server.setRequestHandler(CallToolRequestSchema, async (req, extra) => {
     const tool = req.params.name;
     const input = req.params.arguments;
+    if (permits && tool === REQUEST) return requestPermit(input, extra.signal);
+    if (permits && tool === END) {
+      const id = permits.current() && permits.end("handed back");
+      return { content: [{ type: "text", text: id ? `Work permit ${id} is closed.` : "No work permit is in force." }] };
+    }
     // read_only and approve_destructive go by the server's marks, so make sure we have them.
-    if (policy.needsMarks(tool) && !shownTools.has(tool)) await refresh();
+    if ((permits || policy.needsMarks(tool)) && !shownTools.has(tool)) await refresh();
     const checked = policy.check(tool, input, shownTools.get(tool));
 
     if (!checked.ok) {
@@ -115,7 +161,16 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       return refuse(checked.reasons.join("; "));
     }
 
-    let decision: "allowed" | "approved" = "allowed";
+    let decision: "allowed" | "approved" | "permitted" = "allowed";
+    let permit: string | undefined;
+    if (permits) {
+      const v = permits.use(tool, checked.args, shownTools.get(tool), Object.keys(policy.locks(tool)));
+      if (!v.ok) {
+        log.write({ tool, decision: "rejected", reasons: v.reasons, args: checked.args });
+        return refuse(v.reasons.join("; "));
+      }
+      if (v.permit) [decision, permit] = ["permitted", v.permit];
+    }
     if (policy.needsApproval(tool, shownTools.get(tool), checked.args)) {
       // Don't ask a person to approve a call that can't work.
       if (!shownTools.has(tool)) await refresh();
@@ -172,6 +227,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       log.write({
         tool,
         decision,
+        ...(permit ? { permit } : {}),
         args: checked.args,
         ...(checked.overridden.length ? { overridden: checked.overridden } : {}),
         ms: Date.now() - started,
@@ -180,7 +236,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       });
       return result;
     } catch (err) {
-      log.write({ tool, decision, args: checked.args, ms: Date.now() - started, error: String(err) });
+      log.write({ tool, decision, ...(permit ? { permit } : {}), args: checked.args, ms: Date.now() - started, error: String(err) });
       return refuse(`upstream error in "${tool}": ${err instanceof Error ? err.message : String(err)}`);
     }
   });
@@ -188,6 +244,7 @@ export async function runProxy(config: ScopeConfig, target: Target) {
   const shutdown = async () => {
     if (closing) return;
     closing = true;
+    permits?.end("the app closed");
     await disconnect(upstream);
     process.exit(0);
   };

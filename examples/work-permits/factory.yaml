@@ -1,0 +1,11 @@
+# A factory setting on a work permit. See docs/work-permits.md
+# Needs mcp-scope 0.7.0 or later.
+# Server: opcua-mcp-server   (IndustriAgents/OPCUA-MCP), with OPCUA_PROFILE=operator
+#
+# This is not a safety system. Tested 2026-12-22 on the plant simulator in that repo. Not on a real one.
+# Set the server's own OPCUA_ALLOWED_WRITE_NODES too.
+
+permit:
+  files: [./factory-setpoint.yaml]
+log:
+  file: ./factory-calls.jsonl

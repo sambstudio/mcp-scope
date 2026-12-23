@@ -1,0 +1,10 @@
+work_permit: 1
+name: tune-line-1
+job: Tune the speed of line 1
+machine: Line 1 (simulated)
+minutes: 15
+calls: 5
+allow:
+  write_opcua_nodes:
+    nodes.*.node_id: { enum: ["ns=2;i=113"] }
+    nodes.*.value: { min: 5, max: 20 }
