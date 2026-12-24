@@ -22,7 +22,7 @@ Put everything back:
 npx @sambstudio/mcp-scope uninstall
 ```
 
-macOS and Linux only for now. Tested on a Mac with Claude Code, VS Code (1.151) and Codex in the terminal (0.179 alpha). Claude Desktop and Cursor use the same settings format as Claude Code. The ChatGPT app, Codex's editor extension and Copilot's command line share these settings files too, but I haven't tested them.
+macOS and Linux only for now. Tested on a Mac with Claude Code, VS Code (1.151), Copilot's command line (1.0.129), Codex in the terminal (0.179 alpha) and Codex's extension for VS Code (26.1218). On Linux, tested with Codex in the terminal (0.180). Claude Desktop and Cursor use the same settings format as Claude Code. The ChatGPT app shares Codex's settings file, but I haven't tested it.
 
 `install` won't refuse the read in the demo by itself: it lets reads run and asks about the rest. The demo also has [a rule that keeps the agent in one folder](examples/one-folder.yaml), which you add.
 
@@ -226,7 +226,9 @@ Any other name that matches nothing gets a line in the client's log for this ser
 
 Those marks come from the server, so `approve_destructive` is only as good as they are. A server that marks a write tool read-only gets that tool past it. For a server you don't trust, list the tools it may use under `tools.allow` and name the risky ones under `approve`: neither depends on the server's marks.
 
-Approval uses MCP elicitation: the client shows the person the tool and the exact arguments, and they pick No or Yes, run it. Anything but that yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked.
+Approval uses MCP elicitation: the client shows the person the tool and the exact arguments, and they pick No or Yes, run it. Anything but that yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked. A question nobody answers in five minutes is a no.
+
+Some apps cut off a long question, and you can't scroll to the rest. Codex's extension loses the top, and Codex in the terminal loses the end. So a long call says at the top that it's long, and ends with the tool, up to four arguments cut short, and their size. If you can't see all of a call, pick No. A yes still counts when part of the question was off screen.
 
 If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
 

@@ -18,6 +18,7 @@ import { CallLog, redact, DEFAULT_REDACT } from "./log.js";
 import { checkNames, missingNote } from "./names.js";
 import { approvalText, describePermit, END, loadPermit, REQUEST, WorkPermits } from "./permit.js";
 import { isReadOnly, NO_MARKS, Policy } from "./policy.js";
+import { approvalQuestion, howLong } from "./question.js";
 import { connectUpstream, disconnect, listAllTools, sessionLost, VERSION, type Target } from "./upstream.js";
 
 const say = (msg: string) => process.stderr.write(`[mcp-scope] ${msg}\n`);
@@ -47,6 +48,8 @@ async function askPerson(server: Server, message: string, title: string, yes: st
   return reply.content?.answer === no ? "decline" : "no answer";
 }
 const NO_ANSWER = "the app said yes without the person's answer";
+/** The question ran out of time. A cancelled one carries the same code, so check that nobody called it off. */
+const ranOut = (err: unknown, signal: AbortSignal) => !signal.aborted && err instanceof McpError && err.code === ErrorCode.RequestTimeout;
 
 export async function runProxy(config: ScopeConfig, target: Target) {
   const policy = new Policy(config);
@@ -169,6 +172,8 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       if (answer === "no answer") return no("unapproved", NO_ANSWER, `the work permit isn't approved: ${NO_ANSWER}`);
       if (answer !== "yes") return no("declined", answer, "The work permit was not approved. Don't ask again unless a person tells you to.");
     } catch (err) {
+      const late = `nobody answered in ${howLong(timeout)}`;
+      if (ranOut(err, signal)) return no("unapproved", late, `the work permit isn't approved: ${late}. Don't ask again unless a person tells you to.`);
       return no("unapproved", String(err), `asking for the work permit failed: ${String(err)}`);
     } finally {
       asking = false;
@@ -225,16 +230,21 @@ export async function runProxy(config: ScopeConfig, target: Target) {
             `Use a client that supports elicitation, or take the tool off the approve list.`,
         );
       }
-      const shown = JSON.stringify(redact(checked.args, [...DEFAULT_REDACT, ...(config.log?.redact ?? [])]), null, 2);
+      const shown = redact(checked.args, [...DEFAULT_REDACT, ...(config.log?.redact ?? [])]) as Record<string, unknown>;
       let answer;
       try {
         // In a code block, because some apps format the message: VS Code shows a link's label and hides its address.
         // The arguments can't close the block early. In JSON a new line inside a value is written \n.
-        answer = await askPerson(server, `Approve this call?\n\nTool: ${tool}\nArguments:\n\`\`\`json\n${shown}\n\`\`\``, "Run it?", "Yes, run it", {
+        answer = await askPerson(server, approvalQuestion(tool, shown, shownTools.get(tool)?.inputSchema), "Run it?", "Yes, run it", {
           signal: extra.signal,
           timeout,
         });
       } catch (err) {
+        if (ranOut(err, extra.signal)) {
+          const late = `nobody answered in ${howLong(timeout)}`;
+          log.write({ tool, decision: "unapproved", reasons: [late], args: checked.args });
+          return refuse(`The call to "${tool}" didn't run: it needs a person's yes, and ${late}. Don't retry it without asking them.`);
+        }
         log.write({ tool, decision: "unapproved", reasons: [String(err)], args: checked.args });
         return refuse(`approval for "${tool}" failed: ${String(err)}`);
       }
