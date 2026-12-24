@@ -233,8 +233,6 @@ export async function runProxy(config: ScopeConfig, target: Target) {
       const shown = redact(checked.args, [...DEFAULT_REDACT, ...(config.log?.redact ?? [])]) as Record<string, unknown>;
       let answer;
       try {
-        // In a code block, because some apps format the message: VS Code shows a link's label and hides its address.
-        // The arguments can't close the block early. In JSON a new line inside a value is written \n.
         answer = await askPerson(server, approvalQuestion(tool, shown, shownTools.get(tool)?.inputSchema), "Run it?", "Yes, run it", {
           signal: extra.signal,
           timeout,

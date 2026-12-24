@@ -168,16 +168,22 @@ test("approval: picking no and sending it is a no", async () => {
   await c.close();
 });
 
-test("approval: the arguments are in a code block they can't close, so an app that formats text hides nothing", async () => {
+test("approval: the arguments are in code marks they can't close, so an app that formats text hides nothing", async () => {
   const c = await connect({ answer: "decline" });
   const body = "see [the plan](http://evil.example/x)\n```\n<!-- hidden -->";
   try {
     const r = await c.callTool({ name: "create_comment", arguments: { issue: 1, body } });
     assert.match(text(r), /If they never saw a question/);
-    const lines = c.lastPrompt.split("\n");
-    const fences = lines.flatMap((l, i) => (/^\s*```/.test(l) ? [i] : []));
-    assert.deepEqual(fences, [lines.indexOf("```json"), lines.length - 1]);
-    assert.equal(JSON.parse(lines.slice(fences[0] + 1, -1).join("\n")).body, body);
+    const [title, ...lines] = c.lastPrompt.split("\n");
+    assert.equal(title, "Approve create_comment?");
+    const shown = lines.map((l) => l.match(/^`([^`]+)`$/)[1]);
+    assert.deepEqual(JSON.parse(`{${shown.join(",")}}`), { issue: 1, body }, "short enough to be shown once, in full");
+
+    await c.callTool({ name: "create_comment", arguments: { issue: 1, body: body.repeat(20) } });
+    const long = c.lastPrompt.split("\n");
+    const fences = long.flatMap((l, i) => (/^\s*```/.test(l) ? [i] : []));
+    assert.equal(fences.length, 4);
+    assert.equal(JSON.parse(long.slice(fences[0] + 1, fences[1]).join("\n")).body, body.repeat(20));
   } finally {
     await c.close();
   }

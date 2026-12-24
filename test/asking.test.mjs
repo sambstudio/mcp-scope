@@ -82,7 +82,7 @@ test("with the tool on approve, both ask, and a no to mcp-scope never reaches th
   const yes = await app({ config, answer: (q) => (q.message === question.message ? { action: "accept", content: { reason: "old" } } : pick("accept", { params: q })) });
   assert.equal((await call(yes, "delete_thing")).deleted, true);
   assert.equal(yes.asked.length, 2);
-  assert.match(yes.asked[0].message, /^Approve this call\?/);
+  assert.match(yes.asked[0].message, /^Approve delete_thing\?/);
   assert.equal(yes.asked[1].message, question.message);
   const no = await app({ config });
   assert.match((await no.callTool({ name: "delete_thing", arguments: {} })).content[0].text, /The answer was no/);

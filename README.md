@@ -228,7 +228,9 @@ Those marks come from the server, so `approve_destructive` is only as good as th
 
 Approval uses MCP elicitation: the client shows the person the tool and the exact arguments, and they pick No or Yes, run it. Anything but that yes, including closing the prompt, means the call doesn't run. A call missing required arguments is rejected before anyone is asked. A question nobody answers in five minutes is a no.
 
-Some apps cut off a long question, and you can't scroll to the rest. Codex's extension loses the top, and Codex in the terminal loses the end. So a long call says at the top that it's long, and ends with the tool, up to four arguments cut short, and their size. If you can't see all of a call, pick No. A yes still counts when part of the question was off screen.
+The tool and its required arguments come first, because Claude Code shows about three lines and folds the rest. A call that fits there is shown once. A longer one follows in full.
+
+Some apps cut off a long question, and you can't scroll to the rest. Codex's extension loses the top, and Codex in the terminal loses the end. So a long call says at the top that it's long, and ends with the first lines again: the tool, up to four arguments cut short, and their size. If you can't see all of a call, pick No. A yes still counts when part of the question was off screen.
 
 If the client doesn't support elicitation, approval tools are refused, never run. Clients running headless (no person at the screen) dismiss the prompt, so approval tools never run there.
 

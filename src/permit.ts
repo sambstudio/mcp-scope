@@ -183,11 +183,14 @@ const oneLine = (s: string) => s.replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, " ").trim()
 
 export function approvalText(p: WorkPermit, reason: unknown): string {
   const said = typeof reason === "string" ? oneLine(reason) : "";
+  // Claude Code shows about three lines and folds the rest, so the job, the machine and the time come first.
+  const code = (t: string) => `\`${oneLine(t).replaceAll("`", "'")}\``;
+  const first = [code(`${p.job}, on ${p.machine}`), code(`Good for ${plural(p.minutes, "minute")}${p.calls ? `, up to ${plural(p.calls, "command")}` : ""}`)];
   // Some apps cut off the top of a long question, so a long permit ends with its first lines again.
   const lines = describePermit(p).split("\n");
   const again = lines.length > 10 ? `\n\nThe same permit in short:\n\`\`\`\n${lines.slice(0, 3).join("\n")}\nTools: ${Object.keys(p.allow).length}\n\`\`\`\nIf you can't see all of it above, pick No.` : "";
   // In a code block, because some apps format the message: a link would show its label and hide its address.
-  return `Approve this work permit?\n\n\`\`\`\n${describePermit(p)}\n\nAnything else is refused.${said ? `\n\nThe agent says: ${JSON.stringify(said)}` : ""}\n\`\`\`${again}`;
+  return `Approve this work permit?\n${first.join("\n")}\n\n\`\`\`\n${describePermit(p)}\n\nAnything else is refused.${said ? `\n\nThe agent says: ${JSON.stringify(said)}` : ""}\n\`\`\`${again}`;
 }
 
 type Active = { id: string; permit: WorkPermit; wall: number; mono: bigint; calls: number; totals: Record<string, number>; timer: NodeJS.Timeout };
