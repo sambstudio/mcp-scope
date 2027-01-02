@@ -84,6 +84,7 @@ const ASKS = [
   ["memory_maintain", { action: "run", time_horizon: "weekly" }],
   ["memory_quality", { action: "maintain", dry_run: false }],
   ["memory_quality", { action: "rate", content_hash: door, rating: -1 }],
+  ["memory_quality", { action: "dismiss", hash_a: door, hash_b: door }], // newer than 14.2.0, and the rules ask without naming it
   ["memory_graph", { action: "ontology_add_type", name: "chore" }],
 ];
 let refused = 0;

@@ -107,7 +107,7 @@
     "worked": [
       ["Delete a note, straight on the server", "Deleted. Nobody was asked"],
       ["Search, save, and 12 calls that only look, through the guard", "All ran, with no questions"],
-      ["10 ways to delete or change notes, and the person says no", "10 questions, 10 refused, and every note was still there"],
+      ["11 ways to delete or change notes, and the person says no", "11 questions, 11 refused, and every note was still there"],
       ["Delete one note, and the person says yes", "One question, and that one note was gone"],
       ["Delete by tag, in an app that can't show a question", "Refused, and the notes stayed. Search still worked"],
       ["The 2 hidden tools and 3 older names the server still answers to", "All refused"],
