@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { compare, describe as say, save, verdict } from "../../dist/guard/changes.js";
+import { asData, compare, describe as say, save, verdict } from "../../dist/guard/changes.js";
 
 const cli = fileURLToPath(new URL("../../dist/cli.js", import.meta.url));
 const server = fileURLToPath(new URL("./marks-server.mjs", import.meta.url));
@@ -178,4 +178,40 @@ test("new words and new readers are the quiet part, and a tool that writes is no
   assert.equal(first([a, tool("z")], [a]), "No new tool that changes things, no mark and no input changed. 1 tool gone.");
   assert.match(first([], Array.from({ length: 5 }, (_, i) => tool(`w${i}`))), /^New, and may change something: 5 tools\.$/);
   assert.match(first([a], [a, tool("x\u202e")]), /x<U\+202E>/);
+});
+
+// A tool that does several things, where the rules let only some of them run.
+const folders = (more = {}, actions = ["list", "delete"], schema = {}) => ({ name: "folders", description: "Folders", inputSchema: { type: "object", properties: { action: { type: "string", enum: actions }, name: { type: "string" }, ...more }, ...schema } });
+const some = { approve_unless: { folders: { action: ["list"] } } };
+const both = (a, b, config) => ({ text: say(saved([a]), saved([b]), config), data: asData(saved([a]), saved([b]), config) });
+
+test("a tool that runs for some calls isn't reported as one that asks, and a new input puts it first", () => {
+  const { text, data } = both(folders(), folders({ delete_after: { type: "boolean" } }), some);
+  assert.equal(data.changed[0].rule, "asks_unless");
+  assert.deepEqual(data.runs_without_asking, ["folders"]);
+  assert.match(text, /Look at this one first\. Your rules would let it run without asking you\. To be asked, add under approve:\n {2}- "folders" {2}# runs now when action is "list"/);
+});
+
+test("the same for an input that takes other values, or a tool that takes anything now", () => {
+  const mode = (...e) => folders({ mode: { type: "string", enum: e } });
+  assert.deepEqual(both(mode("fast"), mode("fast", "purge"), some).data.runs_without_asking, ["folders"]);
+  const strict = folders({}, undefined, { additionalProperties: false });
+  assert.deepEqual(both(strict, folders(), some).data.runs_without_asking, ["folders"]);
+});
+
+test("a tool that runs for some calls raises no alarm when nothing new gets through", () => {
+  const quiet = (a, b, config = some) => { const r = both(a, b, config); assert.deepEqual(r.data.runs_without_asking, []); assert.doesNotMatch(r.text, /Look at/); return r.data.changed[0].rule; };
+  assert.equal(quiet(folders(), folders({}, ["list", "delete", "send"])), "asks_unless", "a new action asks by itself");
+  assert.equal(quiet(folders(), { ...folders(), description: "All folders" }), "asks_unless", "only words");
+  assert.equal(quiet(folders({ old: { type: "string" } }), folders()), "asks_unless", "an input went away");
+  const more = folders({ delete_after: { type: "boolean" } });
+  assert.equal(quiet(folders(), more, { ...some, lock: { folders: { delete_after: false } } }), "asks_unless", "the rules fix the new input");
+  assert.equal(quiet(folders(), more, { ...some, approve: ["folders"] }), "asks", "approve wins");
+  assert.equal(quiet(folders(), more, { ...some, tools: { deny: ["folders"] } }), "hidden");
+});
+
+test("a new tool that runs for some calls comes first too", () => {
+  const data = asData(saved([tool("get_note")]), saved([tool("get_note"), folders()]), some);
+  assert.equal(data.new[0].rule, "asks_unless");
+  assert.deepEqual(data.runs_without_asking, ["folders"]);
 });

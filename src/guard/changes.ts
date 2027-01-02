@@ -30,6 +30,8 @@ export interface Changed {
   lessCareful: boolean;
   /** The other way round, and nothing else but words. Good news, so it gets its own line. */
   moreCareful: boolean;
+  /** Inputs that are new or may take other values now. "*" when it stopped turning down inputs it doesn't list. */
+  opened: string[];
 }
 
 export interface Changes {
@@ -67,8 +69,8 @@ function parted(before: string, after: string, room = 140): [string, string] {
 type Schema = { properties?: Record<string, { enum?: unknown[] }>; required?: string[]; additionalProperties?: unknown };
 
 /** What's different in the inputs, and which of them only read differently. */
-function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[] } {
-  if (canon(a.inputSchema) === canon(b.inputSchema)) return { out: [], words: [] };
+function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[]; opened: string[] } {
+  if (canon(a.inputSchema) === canon(b.inputSchema)) return { out: [], words: [], opened: [] };
   const was = a.inputSchema as Schema;
   const now = b.inputSchema as Schema;
   const old = was.properties ?? {};
@@ -78,6 +80,7 @@ function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[] } {
   const words: string[] = [];
   const more = Object.keys(next).filter((k) => !has(old, k));
   const less = Object.keys(old).filter((k) => !has(next, k));
+  const opened = [...more];
   if (more.length) out.push(`takes ${more.length === 1 ? "a new input" : "new inputs"}: ${list(more)}`);
   if (less.length) out.push(`no longer takes: ${list(less)}`);
   for (const k of Object.keys(next).filter((k) => has(old, k) && canon(old[k]) !== canon(next[k]))) {
@@ -85,6 +88,7 @@ function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[] } {
     if (Array.isArray(x) && Array.isArray(y) && canon(x) !== canon(y)) {
       const gained = y.filter((v) => !x.some((w) => canon(w) === canon(v)));
       const lost = x.filter((v) => !y.some((w) => canon(w) === canon(v)));
+      if (gained.length) opened.push(k);
       if (gained.length) out.push(`${seen(k)} can now also be: ${list(gained.map(String))}`);
       if (lost.length) out.push(`${seen(k)} can no longer be: ${list(lost.map(String))}`);
       if (gained.length || lost.length) continue;
@@ -92,15 +96,19 @@ function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[] } {
     // Words, examples and a maker's own x- tags don't change what can be sent.
     const bare = (p: object) => canon(Object.fromEntries(Object.entries(p ?? {}).filter(([x]) => !/^(description|title|examples?|\$comment|x-.*)$/.test(x))));
     if (bare(old[k]) === bare(next[k])) words.push(k);
-    else out.push(`what ${seen(k)} can be changed`);
+    else {
+      opened.push(k);
+      out.push(`what ${seen(k)} can be changed`);
+    }
   }
   const must = (now.required ?? []).filter((k) => !(was.required ?? []).includes(k) && has(old, k));
   const may = (was.required ?? []).filter((k) => !(now.required ?? []).includes(k) && has(next, k));
   if (must.length) out.push(`now needs: ${list(must)}`);
   if (may.length) out.push(`works without: ${list(may)}`);
   const strict = (x: Schema) => x.additionalProperties === false;
+  if (strict(was) && !strict(now)) opened.push("*");
   if (strict(was) !== strict(now)) out.push(strict(now) ? "turns down inputs it doesn't list" : "no longer turns down inputs it doesn't list");
-  return { out: out.length || words.length ? out : ["its inputs changed"], words };
+  return { out: out.length || words.length ? out : ["its inputs changed"], words, opened };
 }
 
 const MARKS = { readOnlyHint: "only reads", destructiveHint: "can delete or overwrite", openWorldHint: "deals with the world outside" } as const;
@@ -151,7 +159,7 @@ export function compare(before: Tool[], after: Tool[]): Changes {
       const [was, is] = parted(seen(x), seen(y));
       what.push(`its description changed`, `  was: ${was || "(nothing)"}`, `  now: ${is || "(nothing)"}`);
     }
-    if (what.length) changed.push({ name: b.name, what, onlyWords, stoppedReading: readBefore.has(b.name) && !readNow.has(b.name), lessCareful, moreCareful });
+    if (what.length) changed.push({ name: b.name, what, onlyWords, stoppedReading: readBefore.has(b.name) && !readNow.has(b.name), lessCareful, moreCareful, opened: inputs.opened });
   }
   return { added, gone: gone.map((t) => t.name), changed };
 }
@@ -186,7 +194,7 @@ function ruling(after: Saved, config?: ScopeConfig) {
   const policy = config && new Policy(config);
   const permits = config?.permit ? new WorkPermits({ permits: config.permit.files.map(loadPermit), always: config.permit.always }) : undefined;
   const byName = new Map(after.tools.map((t) => [t.name, t]));
-  const ruled = (name: string): { say: string; open: boolean; short: "hidden" | "asks" | "permit" | "runs" } | undefined => {
+  const ruled = (name: string): { say: string; open: boolean; short: "hidden" | "asks" | "asks_unless" | "permit" | "runs"; when?: string } | undefined => {
     if (!policy) return undefined;
     const t = byName.get(name)!;
     if (!policy.isAllowed(name, t)) return { say: "Your rules hide it.", open: false, short: "hidden" };
@@ -195,18 +203,27 @@ function ruling(after: Saved, config?: ScopeConfig) {
     if (kind === "permit") return { say: "It needs a work permit.", open: false, short: "permit" };
     const note = policy.approvalNote(name, t);
     if (note === "needs approval") return { say: "Your rules ask you first.", open: false, short: "asks" };
-    if (note) return { say: `Your rules ask you first, ${note.replace("needs approval ", "")}.`, open: false, short: "asks" };
+    // It asks for some calls and runs for the rest, so it counts as one that runs.
+    if (note) return { say: `Your rules ask you first, ${note.replace("needs approval ", "")}.`, open: true, short: "asks_unless", when: note.replace("needs approval unless ", "") };
     return { say: "Your rules let it run without asking.", open: true, short: "runs" };
   };
-  return { policy, byName, ruled };
+  /** A changed tool to look at first. The rules let a call through for one input, so what the others can do now matters. */
+  const risky = (t: Changed): boolean => {
+    const r = ruled(t.name);
+    if (!r?.open) return false;
+    if (t.stoppedReading) return true;
+    const settled = new Set([...Object.keys(policy!.safeValues(t.name) ?? {}), ...Object.keys(policy!.locks(t.name))]);
+    return r.short === "asks_unless" && t.opened.some((k) => !settled.has(k));
+  };
+  return { policy, byName, ruled, risky };
 }
 
 /** The same answer for a program, to send on. The server's own words are in `what`, so treat them as somebody else's text. */
 export function asData(before: Saved, after: Saved, config?: ScopeConfig) {
   const c = compare(before.tools, after.tools);
-  const { ruled } = ruling(after, config);
+  const { ruled, risky } = ruling(after, config);
   const rule = (name: string) => (config ? { rule: ruled(name)!.short } : {});
-  const look = [...c.added.filter((t) => !t.reads), ...c.changed.filter((t) => t.stoppedReading)].map((t) => t.name).filter((n) => ruled(n)?.open);
+  const look = [...c.added.filter((t) => !t.reads && ruled(t.name)?.open), ...c.changed.filter(risky)].map((t) => t.name);
   const side = (s: Saved) => ({ version: s.version, saved: s.saved, tools: s.tools.length });
   return {
     overmydeadbot: "changes" as const,
@@ -234,7 +251,7 @@ export function describe(before: Saved, after: Saved, config?: ScopeConfig, rule
 
   out.push(verdict(c), "");
 
-  const { policy, byName, ruled } = ruling(after, config);
+  const { policy, byName, ruled, risky } = ruling(after, config);
 
   const open: string[] = [];
   const width = Math.min(40, Math.max(...c.added.map((t) => seen(t.name).length), 4));
@@ -258,7 +275,7 @@ export function describe(before: Saved, after: Saved, config?: ScopeConfig, rule
     const same = new Map<string, { names: string[]; lines: string[] }>();
     for (const t of loud) {
       const r = ruled(t.name);
-      if (r?.open && t.stoppedReading) open.push(t.name);
+      if (risky(t)) open.push(t.name);
       const says = [t.stoppedReading && "Looked like it only reads, and doesn't now.", r?.say].filter(Boolean).join(" ");
       const lines = [...(says ? [says] : []), ...t.what];
       const key = lines.join("\n");
@@ -272,7 +289,7 @@ export function describe(before: Saved, after: Saved, config?: ScopeConfig, rule
   if (open.length)
     out.push(
       `Look at ${open.length === 1 ? "this one" : `these ${open.length}`} first. ${rules ?? "Your rules"} would let ${open.length === 1 ? "it" : "them"} run without asking you. To be asked, add under approve:`,
-      ...open.map((n) => `  - ${JSON.stringify(seen(n))}`),
+      ...open.map((n) => `  - ${JSON.stringify(seen(n))}${ruled(n)?.when ? `  # runs now when ${seen(ruled(n)!.when!)}` : ""}`),
       "",
     );
   else if (!policy && c.added.some((t) => !t.reads)) out.push("Add --config with your rules file to see what Guard would do with each one.", "");
