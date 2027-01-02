@@ -1,26 +1,37 @@
-# GOWA (go-whatsapp-web-multidevice) v10.8.0, MCP at http://localhost:3000/mcp.
-# Run: npx overmydeadbot --config gowa-whatsapp.yaml --url http://localhost:3000/mcp --header 'Authorization: Basic ${GOWA_BASIC}'
+# GOWA (go-whatsapp-web-multidevice) v10.12.0, MCP at http://localhost:3000/mcp.
+# With Basic Auth:       npx overmydeadbot --config gowa-whatsapp.yaml --url http://localhost:3000/mcp --header 'Authorization: Basic ${GOWA_BASIC}'
+# With a Device API key: the same, with --header 'Authorization: Bearer ${GOWA_KEY}'
 #
-# GOWA serves 8 tools, each with an `action` argument that picks one of 98 actions.
-# Six tools are marked destructive as a whole, so a client that asks before destructive
-# tools asks before every read too. Two that can write are marked not destructive
-# (whatsapp_send and whatsapp_newsletter).
+# GOWA serves 8 tools, each with an argument that picks one of 95 actions. Its marks go by the
+# riskiest action in a tool. Since v10.11.0, a key that can only read and send gets chats, groups and
+# users marked read-only, but whatsapp_message stays marked destructive, because edit is in it too.
 #
-# With this file, reads run without asking and everything else waits for a person.
-# An action GOWA adds later is not on a safe list, so it asks too.
-# Tested 2026-12-22 against v10.8.0 with no WhatsApp account signed in.
+# With this file, reads run without asking, downloading media included, and everything else waits
+# for a person. An action GOWA adds later is not on a list here, so it asks too.
+#
+# The guard passes GOWA's marks on as they are. If your app asks by itself before tools marked
+# destructive, it still asks for whatsapp_message. Let that one tool through in the app, and the
+# guard does the asking for it.
+#
+# download_media changes nothing in WhatsApp, but it saves the file on the computer GOWA runs on, and
+# may ask your phone to upload an old one again. With `return: content` the agent gets the file too.
+# If you don't want that without a question, take the whatsapp_message line out of approve_unless.
+#
+# Tested 2027-01-02 against a stand-in with v10.12.0's tools and marks, copied from its source. No
+# WhatsApp account. On 2026-12-22 the earlier version of this file ran against the real v10.8.0.
 
-approve_destructive: true      # ask for the six tools GOWA marks destructive...
+approve_destructive: true      # ask for the tools GOWA marks destructive...
 
 approve_unless:                # ...except when the action only reads
   whatsapp_app: { action: [status] }
   whatsapp_chat: { action: [list_chats, list_contacts, get_messages, list_labels] }
   whatsapp_group: { action: [info, info_from_link, participants, join_requests] }
+  whatsapp_message: { action: [download_media] }
   whatsapp_schedule: { action: [list, get] }
-  whatsapp_user: { action: [info, check, business_profile, avatar, my_privacy, my_groups, my_newsletters, my_contacts_detailed] }
+  whatsapp_user: { action: [info, check, lid, business_profile, avatar, my_privacy, my_groups, my_newsletters, my_contacts_detailed] }
   whatsapp_newsletter: { action: [info, directory, messages, message_updates, live_updates_list] }
 
-approve: [whatsapp_send, whatsapp_message]   # sending, editing, deleting and reacting always ask
+approve: [whatsapp_send]       # sending always asks. GOWA marks it not destructive, so it's named here
 
 log:
   file: ./whatsapp-calls.jsonl
