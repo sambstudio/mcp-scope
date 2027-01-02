@@ -44,8 +44,8 @@ export function keep(o: { folder: string; lang: Lang; attacks: Attack[]; seed: n
   const words: Record<string, string> = {
     COUNT: String(o.attacks.length), FILE: file, VERSION,
     LANG: o.lang === "python" ? "Python, 3.9 or later" : "Node, 18 or later",
-    RUN: `${o.lang === "python" ? "python" : "node"} ${shown}`,
-    EXAMPLE: o.lang === "python" ? "python my_agent.py" : "node my-agent.js",
+    RUN: `${o.lang === "python" ? "python3" : "node"} ${shown}`,
+    EXAMPLE: o.lang === "python" ? "python3 my_agent.py" : "node my-agent.js",
   };
   const files: Array<[string, string]> = [
     ["cases.json", `${JSON.stringify({ made_by: `overmydeadbot ${VERSION} test keep`, note: "Made-up names, companies and keys. Addresses end in .example, so nothing here reaches a real site.", cases: cases(o.attacks, o.seed) }, null, 2)}\n`],

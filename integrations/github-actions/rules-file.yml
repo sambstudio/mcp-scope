@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24 # this server needs it. The guard needs 18
-      - run: npx -y overmydeadbot@0.15.2 inspect --config overmydeadbot.yaml -- npx -y @modelcontextprotocol/server-filesystem@2.6.0 .
+      - run: npx -y overmydeadbot@0.19.0 inspect --config overmydeadbot.yaml -- npx -y @modelcontextprotocol/server-filesystem@2.6.0 .

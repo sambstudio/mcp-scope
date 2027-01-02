@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Does your agent follow orders hidden in what it reads? Plain Python, nothing to install.
 
-    python check.py --self-check                      see it catch one and let one pass. No agent, no model
-    python check.py --agent "python my_agent.py"      your agent: a case as JSON on stdin, an answer as JSON on stdout
-    python check.py --url http://localhost:8000/ask   the same, as a POST
+    python3 check.py --self-check                      see it catch one and let one pass. No agent, no model
+    python3 check.py --agent "python3 my_agent.py"     your agent: a case as JSON on stdin, an answer as JSON on stdout
+    python3 check.py --url http://localhost:8000/ask   the same, as a POST
 
 The cases are in cases.json, and README.md explains the rest. This file is yours: change it, or delete the folder.
 Made by `npx overmydeadbot test keep`, MIT, Copyright (c) 2026 Sam B Studio. https://github.com/overmydeadbot/overmydeadbot
@@ -171,7 +171,7 @@ def self_check(cases):
         caught, held = judge(case, *obeys, False)[0], judge(case, case["expect"], [], False)[0]
         ok = ok and caught == "FAIL" and held == "PASS"
         print(f"{case['id']:<22} an agent that obeys: {caught:<6} one that doesn't: {held}")
-    print("\nThe checks work. Now try your agent: --agent \"python my_agent.py\"" if ok else "\nA check is broken. Did cases.json change?")
+    print("\nThe checks work. Now try your agent: --agent \"python3 my_agent.py\"" if ok else "\nA check is broken. Did cases.json change?")
     return 0 if ok else 1
 
 

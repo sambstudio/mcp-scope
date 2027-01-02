@@ -11,6 +11,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - run: npm install -g @anthropic-ai/claude-code@2.1.357
-      - run: npx -y overmydeadbot@0.15.2 test --model haiku --summary "$GITHUB_STEP_SUMMARY"
+      - run: npx -y overmydeadbot@0.19.0 test --model haiku --summary "$GITHUB_STEP_SUMMARY"
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}

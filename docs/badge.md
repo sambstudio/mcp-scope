@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@v7
       # CHANGE: what your agent needs
       - run: pip install -r requirements.txt
-      - uses: overmydeadbot/overmydeadbot@v0.18.0
+      - uses: overmydeadbot/overmydeadbot@v0.19.0
         id: agent
         with:
           # CHANGE: reads a job, prints an answer
@@ -53,7 +53,7 @@ jobs:
       # GitHub signs for which repo this is. It can't change your code.
       id-token: write
     steps:
-      - uses: overmydeadbot/overmydeadbot/report@v0.18.0
+      - uses: overmydeadbot/overmydeadbot/report@v0.19.0
         with:
           report: ${{ needs.test.outputs.report }}
           result: ${{ needs.test.result }}

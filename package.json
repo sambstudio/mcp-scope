@@ -1,6 +1,6 @@
 {
   "name": "overmydeadbot",
-  "version": "0.18.0",
+  "version": "0.19.0",
   "mcpName": "io.github.overmydeadbot/overmydeadbot",
   "description": "Does your AI agent take orders from strangers? Test it for prompt injection, and make it ask you before it acts. Claude Code, MCP and your own agent.",
   "type": "module",

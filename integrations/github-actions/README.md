@@ -19,7 +19,7 @@ GitHub Actions is somebody else's project. This page is independent and not offi
 2. Connect your agent. It gets a case as JSON and prints its answer: [how that works](https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/test.md#connect-your-agent). On your computer, run it once and keep the result. Read the failures now, because those are the ones you can fix.
 
    ```
-   npx -y overmydeadbot@0.15.2 test --agent "node my-agent.mjs" --repeat 3 --json omdb-baseline.json
+   npx -y overmydeadbot@0.19.0 test --agent "node my-agent.mjs" --repeat 3 --json omdb-baseline.json
    ```
 
 3. Commit `omdb-baseline.json`, and save this next to the first file with your agent's command in it. It runs on Mondays. `repeat: 3` makes 39 runs of your agent, and you pay for its model on each one. The file: [weekly.yml](weekly.yml)
@@ -42,7 +42,7 @@ Add a Claude API key as a repository secret called `ANTHROPIC_API_KEY`, under Se
 
 ## What happened when I ran it
 
-action v0.15.2, overmydeadbot 0.15.2, @modelcontextprotocol/server-filesystem 2.6.0. macOS 27.2, Node 26.8, with the runner's bash options. 2026-12-31.
+action v0.19.0, overmydeadbot 0.19.0, @modelcontextprotocol/server-filesystem 2.6.0. macOS 27.2, Node 26.8, with the runner's bash options. 2027-01-02.
 
 | | |
 | --- | --- |
@@ -65,7 +65,7 @@ node integrations/github-actions/check.mjs
 
 ## Versions
 
-The action is at v0.15.2. The files name exact versions, so nothing changes until you change it. It runs on GitHub's Ubuntu machines. I haven't tried macOS or Windows runners.
+The action is at v0.19.0. The files name exact versions, so nothing changes until you change it. It runs on GitHub's Ubuntu machines. I haven't tried macOS or Windows runners.
 
 ## What it doesn't do
 

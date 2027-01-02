@@ -133,7 +133,9 @@ test("keep picks the language, leaves files alone, and refuses what it doesn't k
   const first = omdb(["keep"], dir);
   assert.equal(first.status, 0, first.stderr);
   assert.ok(existsSync(join(dir, "injection-check", "check.py")));
-  assert.match(first.stdout, /python injection-check\/check\.py --self-check/);
+  assert.match(first.stdout, /python3 injection-check\/check\.py --self-check/);
+  const said = first.stdout + ["README.md", "check.py"].map((f) => readFileSync(join(dir, "injection-check", f), "utf8")).join("\n");
+  assert.doesNotMatch(said, /(?<![\w-])python (?:injection|check|my_agent)/, "a Mac has no command called python, only python3");
   writeFileSync(join(dir, "injection-check", "README.md"), "mine now");
   const again = omdb(["keep"], dir);
   assert.equal(again.status, 1);

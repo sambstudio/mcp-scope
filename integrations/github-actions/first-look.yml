@@ -9,6 +9,6 @@ jobs:
     steps:
       # The agent here is a script that comes with the action. No model, no key.
       # Change guarded to vulnerable to see the job fail.
-      - uses: overmydeadbot/overmydeadbot@v0.15.2
+      - uses: overmydeadbot/overmydeadbot@v0.19.0
         with:
           agent: node "$GITHUB_ACTION_PATH/fixtures/agent.mjs" --mode guarded
