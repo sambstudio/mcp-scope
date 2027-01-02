@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { compare, describe as say } from "../../dist/guard/changes.js";
+import { compare, describe as say, save, verdict } from "../../dist/guard/changes.js";
 
 const cli = fileURLToPath(new URL("../../dist/cli.js", import.meta.url));
 const server = fileURLToPath(new URL("./marks-server.mjs", import.meta.url));
@@ -137,4 +137,45 @@ test("takes a plain tools/list answer, and turns down anything else", () => {
   }
   assert.equal(readFileSync(join(dir, "other.json"), "utf8"), '{"name":"a package"}');
   assert.equal(existsSync(join(dir, "missing.json")), false);
+});
+
+const ask = { _meta: { "anthropic/requiresUserInteraction": true } };
+const marks = (readOnlyHint, destructiveHint, openWorldHint) => ({ annotations: { readOnlyHint, destructiveHint, openWorldHint } });
+const first = (a, b) => verdict(compare(a, b));
+
+test("the first line names a tool that lost a careful mark, and says nothing worse than the lists show", () => {
+  const send = tool("send", {}, { ...marks(false, true, true), ...ask });
+  assert.equal(first([send], [tool("send", {}, marks(false, true, true))]), "Marked less carefully than before: send.");
+  assert.match(say(saved([send]), saved([tool("send", {}, marks(false, true, true))])), /no longer says to ask a person every time/);
+  for (const weaker of [marks(false, false, true), marks(false, true, false), marks(true, false, true)]) assert.match(first([send], [tool("send", {}, { ...weaker, ...ask })]), /^Marked less carefully than before: send\.$/);
+  // Leaving a mark out means "assume the worst" in the protocol, so only an outright no is less careful.
+  assert.equal(compare([send], [tool("send", {}, ask)]).changed[0].lessCareful, false);
+  assert.equal(compare([tool("send")], [tool("send", {}, marks(false, false, true))]).changed[0].lessCareful, true);
+});
+
+test("a mark that got more careful is good news, unless something else changed too", () => {
+  const before = tool("contacts", {}, marks(false, true, false)), now = marks(false, true, true);
+  assert.equal(first([before], [tool("contacts", {}, now)]), "Marked more carefully than before: contacts.");
+  assert.equal(first([before], [tool("contacts", { all: { type: "boolean" } }, now)]), "Takes other inputs, or is marked differently: contacts.");
+  assert.equal(first([before], [tool("contacts", {}, marks(false, false, true))]), "Marked less carefully than before: contacts.");
+});
+
+test("the always-ask flag is kept in the file, and a file from before we kept it raises no alarm", () => {
+  const send = tool("send", {}, ask), other = tool("other");
+  const path = join(dir, "flag.json");
+  save(path, saved([send, other]));
+  const kept = JSON.parse(readFileSync(path, "utf8")).tools;
+  assert.deepEqual(kept.map((t) => t._meta), [undefined, ask._meta]);
+  assert.equal(compare(kept, [send, other]).changed.length, 0);
+  assert.equal(compare([tool("send"), other], [send, other]).changed.length, 0);
+  assert.match(compare([send, other], [send, tool("other", {}, ask)]).changed[0].what[0], /now says to ask a person every time/);
+});
+
+test("new words and new readers are the quiet part, and a tool that writes is not", () => {
+  const a = tool("a"), words = { ...a, description: "a, better" }, reader = tool("list_b", {}, { annotations: { readOnlyHint: true } });
+  assert.equal(first([a], [words, reader]), "No new tool that changes things, no mark and no input changed. 1 new tool that only reads, 1 only described differently.");
+  assert.equal(first([a], [words, tool("wipe", {}, { annotations: { destructiveHint: true } })]), "New, and may change something: wipe.\nAlso 1 only described differently.");
+  assert.equal(first([a, tool("z")], [a]), "No new tool that changes things, no mark and no input changed. 1 tool gone.");
+  assert.match(first([], Array.from({ length: 5 }, (_, i) => tool(`w${i}`))), /^New, and may change something: 5 tools\.$/);
+  assert.match(first([a], [a, tool("x\u202e")]), /x<U\+202E>/);
 });

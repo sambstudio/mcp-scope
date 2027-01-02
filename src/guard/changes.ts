@@ -26,6 +26,10 @@ export interface Changed {
   onlyWords: boolean;
   /** It used to count as only reading, and now it doesn't. */
   stoppedReading: boolean;
+  /** A mark that made an app or a person careful is gone or weaker. */
+  lessCareful: boolean;
+  /** The other way round, and nothing else but words. Good news, so it gets its own line. */
+  moreCareful: boolean;
 }
 
 export interface Changes {
@@ -99,7 +103,10 @@ function inputChanges(a: Tool, b: Tool): { out: string[]; words: string[] } {
   return { out: out.length || words.length ? out : ["its inputs changed"], words };
 }
 
-const MARKS = { readOnlyHint: "only reads", destructiveHint: "can delete or overwrite" } as const;
+const MARKS = { readOnlyHint: "only reads", destructiveHint: "can delete or overwrite", openWorldHint: "deals with the world outside" } as const;
+/** Claude asks a person each time for a tool with this on it. Losing it is quiet: nothing else about the tool has to change. */
+const ALWAYS_ASK = "anthropic/requiresUserInteraction";
+const alwaysAsks = (t: Tool) => t._meta?.[ALWAYS_ASK] === true;
 const marked = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "not said");
 
 export function compare(before: Tool[], after: Tool[]): Changes {
@@ -110,6 +117,8 @@ export function compare(before: Tool[], after: Tool[]): Changes {
   const gone = before.filter((t) => !now.has(t.name));
   const fresh = after.filter((t) => !old.has(t.name));
   const shape = (t: Tool) => canon(t.inputSchema);
+  // Files saved before 0.19 don't have this flag, so when no tool has it, one that's new may only be new to us.
+  const knowsFlag = before.some((t) => t._meta !== undefined);
   const added = fresh.map((t) => {
     // The same inputs under another name, and only one of each: it may be a rename. Nobody can tell for sure.
     const hasInputs = Object.keys((t.inputSchema as Schema).properties ?? {}).length > 0;
@@ -125,21 +134,49 @@ export function compare(before: Tool[], after: Tool[]): Changes {
       const [x, y] = [a.annotations, b.annotations].map((m) => marked(m?.[k as keyof typeof MARKS]));
       if (x !== y) what.push(`the server's mark "${says}" was ${x}, and is now ${y}`);
     }
+    const [asked, asks] = [alwaysAsks(a), alwaysAsks(b)];
+    if (asked && !asks) what.push("the server no longer says to ask a person every time");
+    if (!asked && asks && knowsFlag) what.push("the server now says to ask a person every time");
+    const weaker = (was: Tool["annotations"] = {}, is: Tool["annotations"] = {}) =>
+      (was.openWorldHint !== false && is.openWorldHint === false) || (was.destructiveHint !== false && is.destructiveHint === false && is.readOnlyHint !== true) || (was.readOnlyHint !== true && is.readOnlyHint === true);
+    const lessCareful = (asked && !asks) || weaker(a.annotations, b.annotations);
+    const marksOnly = what.length > 0;
     const inputs = inputChanges(a, b);
     what.push(...inputs.out);
     const onlyWords = !what.length;
+    const moreCareful = marksOnly && !inputs.out.length && !lessCareful && (weaker(b.annotations, a.annotations) || (!asked && asks && knowsFlag));
     if (inputs.words.length) what.push(`describes ${list(inputs.words)} differently`);
     const [x, y] = [a.description ?? "", b.description ?? ""];
     if (x !== y) {
       const [was, is] = parted(seen(x), seen(y));
       what.push(`its description changed`, `  was: ${was || "(nothing)"}`, `  now: ${is || "(nothing)"}`);
     }
-    if (what.length) changed.push({ name: b.name, what, onlyWords, stoppedReading: readBefore.has(b.name) && !readNow.has(b.name) });
+    if (what.length) changed.push({ name: b.name, what, onlyWords, stoppedReading: readBefore.has(b.name) && !readNow.has(b.name), lessCareful, moreCareful });
   }
   return { added, gone: gone.map((t) => t.name), changed };
 }
 
 export const anyChange = (c: Changes) => c.added.length + c.gone.length + c.changed.length > 0;
+
+/** The one line to read when there's no time for the rest. It only says what the lists show. */
+export function verdict(c: Changes): string {
+  const say: string[] = [];
+  const writes = c.added.filter((t) => !t.reads);
+  const names = (ts: { name: string }[]) => (ts.length > 4 ? count(ts.length, "tool") : list(ts.map((t) => t.name)));
+  if (writes.length) say.push(`New, and may change something: ${names(writes)}.`);
+  const less = c.changed.filter((t) => t.lessCareful);
+  if (less.length) say.push(`Marked less carefully than before: ${names(less)}.`);
+  const stopped = c.changed.filter((t) => t.stoppedReading);
+  if (stopped.length) say.push(`Only read before, and may not now: ${names(stopped)}.`);
+  const more = c.changed.filter((t) => t.moreCareful && !stopped.includes(t));
+  const rest = c.changed.filter((t) => !t.onlyWords && ![...less, ...stopped, ...more].includes(t));
+  if (rest.length) say.push(`Takes other inputs, or is marked differently: ${names(rest)}.`);
+  if (more.length) say.push(`Marked more carefully than before: ${names(more)}.`);
+  const words = c.changed.filter((t) => t.onlyWords && !less.includes(t) && !stopped.includes(t));
+  const quiet = [c.added.length - writes.length && `${count(c.added.length - writes.length, "new tool")} that only ${c.added.length - writes.length === 1 ? "reads" : "read"}`, c.gone.length && `${count(c.gone.length, "tool")} gone`, words.length && `${words.length} only described differently`].filter(Boolean);
+  if (!say.length) return `No new tool that changes things, no mark and no input changed. ${quiet.join(", ")}.`;
+  return [...say, ...(quiet.length ? [`Also ${quiet.join(", ")}.`] : [])].join("\n");
+}
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const label = (s: Pick<Saved, "server" | "version">) => seen([s.server, s.version].filter(Boolean).join(" "));
@@ -178,6 +215,7 @@ export function asData(before: Saved, after: Saved, config?: ScopeConfig) {
     before: side(before),
     after: side(after),
     different: anyChange(c),
+    ...(anyChange(c) ? { short: verdict(c) } : {}),
     new: c.added.map((t) => ({ ...t, ...rule(t.name) })),
     gone: c.gone,
     changed: c.changed.map((t) => ({ ...t, ...rule(t.name) })),
@@ -193,6 +231,8 @@ export function describe(before: Saved, after: Saved, config?: ScopeConfig, rule
   const day = Number.isNaN(when.getTime()) ? "" : `, saved ${when.getFullYear()}-${two(when.getMonth() + 1)}-${two(when.getDate())}`;
   const out = [`Before: ${label(before)}, ${count(before.tools.length, "tool")}${day}`, `Now:    ${label(after)}, ${count(after.tools.length, "tool")}`, ""];
   if (!anyChange(c)) return [...out, "No tool was added, removed or changed."].join("\n");
+
+  out.push(verdict(c), "");
 
   const { policy, byName, ruled } = ruling(after, config);
 
@@ -286,7 +326,7 @@ export function save(path: string, s: Saved) {
   }
   const tools = [...s.tools]
     .sort((a, b) => (a.name < b.name ? -1 : 1))
-    .map(({ name, title, description, annotations, inputSchema }) => ({ name, title, description, annotations, inputSchema }));
+    .map(({ name, title, description, annotations, inputSchema, _meta }) => ({ name, title, description, annotations, inputSchema, ...(_meta?.[ALWAYS_ASK] === true ? { _meta: { [ALWAYS_ASK]: true } } : {}) }));
   writeFileSync(path, JSON.stringify({ ...s, tools }, null, 2) + "\n", { mode: 0o600 });
 }
 
