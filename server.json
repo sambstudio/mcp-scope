@@ -28,7 +28,7 @@
         {
           "type": "named",
           "name": "--config",
-          "description": "Path to your rules file. Write one with: npx overmydeadbot init -- <server command>",
+          "description": "Path to your rules file. Easiest: don't fill this in. Run npx -y overmydeadbot guard, and it sets this up for the servers your apps already have. By hand, write a rules file with: npx overmydeadbot init -- <server command>",
           "format": "filepath",
           "isRequired": true
         },

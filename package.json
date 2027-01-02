@@ -32,6 +32,7 @@
     "llm-security",
     "llm",
     "mcp",
+    "mcp-server",
     "mcp-security",
     "mcp-proxy",
     "model-context-protocol",
