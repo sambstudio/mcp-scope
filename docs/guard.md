@@ -95,7 +95,7 @@ Claude Code
 
 A real run on five servers, shortened, from when the command was `mcp-scope install`. The question box is drawn: each app shows it differently.
 
-Restart the app and you're done. The guard starts from the copy npm keeps on your computer, so your servers still start with no network. To put everything back:
+Restart the app and you're done. To see it work, have your agent use one of the tools that ask, and say no. The guard starts from the copy npm keeps on your computer, so your servers still start with no network. To put everything back:
 
 ```
 npx overmydeadbot unguard

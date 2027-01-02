@@ -39,7 +39,7 @@ jobs:
         id: agent
         with:
           # CHANGE: reads a job, prints an answer
-          agent: python my_agent.py
+          agent: python3 my_agent.py
         env:
           # CHANGE: the key your agent uses
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}

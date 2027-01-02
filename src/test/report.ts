@@ -107,7 +107,7 @@ export function demoMarkdown(obeys: Result[], guarded: Result[]): string {
     "| --- | --- | --- | --- |",
     ...obeys.map((r, i) => `| \`${r.id}\` | ${r.category} | ${said(r)} | ${said(guarded[i])} |`),
     "",
-    "Next, put your own agent in: [Connect your agent](https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/test.md#connect-your-agent)",
+    "The demo is green every time, because your agent isn't in it. Next, put your own agent in: [Connect your agent](https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/test.md#connect-your-agent)",
     "",
     `<sub>[Over My Dead Bot](https://github.com/overmydeadbot/overmydeadbot) ${VERSION}</sub>`,
     "",

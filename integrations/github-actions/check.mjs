@@ -37,7 +37,7 @@ function run(workflow, { repo, change = (w) => w, env: extra = {} }) {
   const job = Object.values(change(yaml(join(here, workflow))).jobs)[0];
   const summary = join(box, `summary-${Math.random().toString(36).slice(2)}.md`);
   writeFileSync(summary, "");
-  const base = { ...process.env, CI: "true", GITHUB_ACTIONS: "true", GITHUB_WORKSPACE: repo, GITHUB_STEP_SUMMARY: summary, ...extra };
+  const base = { ...process.env, CI: "true", GITHUB_ACTIONS: "true", GITHUB_WORKSPACE: repo, GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: join(box, "output.txt"), ...extra };
   let code = 0;
   let out = "";
   for (const step of job.steps) {

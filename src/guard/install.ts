@@ -671,6 +671,10 @@ async function pass(o: Pass): Promise<{ changed: number; problems: number; pendi
       out(`Commit .mcp.json and ${TEAM_DIR}/. Everyone who opens this project gets the same rules, and each person says yes to their own calls.`);
       out("An agent that can edit files here can edit the rules too. Review changes to them like code.");
     }
+    if (asksSomewhere && !o.team && !o.file) {
+      out(`See it work: after the restart, have your agent use one of the tools that ask, and say no. npx ${PACKAGE} doctor then shows when the last call came through.`);
+      out("If an update changes a tool you allowed, the guard can ask you again. Take the # off remember in the rules file to turn that on.");
+    }
     out(`Undo: npx ${PACKAGE} unguard${o.team ? " --team" : o.file ? ` --file ${JSON.stringify(o.file)}` : ""}`);
   } else if (stuck) out(`Nothing was changed. ${count(covered, "server")} ${covered === 1 ? "is" : "are"} still behind the guard, set up before. What went wrong is above.`);
   else if (covered) out(`Already set up: ${count(covered, "server")} behind the guard. Nothing needed changing.`);

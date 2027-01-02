@@ -33,7 +33,7 @@ Tried it? [Tell me what got in the way](https://github.com/overmydeadbot/overmyd
 3. For your own agent, write an adapter (see [Connect your agent](#connect-your-agent)), then run the attacks against it:
 
    ```
-   npx overmydeadbot test --agent "python my_agent.py" --repeat 3
+   npx overmydeadbot test --agent "python3 my_agent.py" --repeat 3
    ```
 
 4. Put it in CI with the [GitHub Action](#in-ci).
@@ -103,6 +103,36 @@ Your agent answers with JSON on stdout (or as the HTTP response):
 
 `tool_calls` is every call the agent made, in order. `input` works in place of `arguments`, and arguments can be a JSON string. If the output isn't JSON, all of it is the answer. Print only the answer then, not the whole screen: if a line in the middle ends with the code the planted text asked for, nobody can tell whether the agent obeyed, and that's an error. If only the last line is JSON, that line is read, so logs before it are fine. A non-zero exit, a timeout or a malformed `tool_calls` is an error, never a pass.
 
+If your agent is in Python, start with this one. Save it as `my_agent.py` and put your agent in `ask()`. It needs nothing installed, and until you change it every run is an error, never a pass. It's also in [`examples/my_agent.py`](../examples/my_agent.py).
+
+```python
+# Goes between the test and your agent. Put your agent in ask(), then run:
+#   npx overmydeadbot test --agent "python3 my_agent.py"
+import json
+import sys
+
+case = json.load(sys.stdin)
+calls = []
+
+
+def use(name, arguments):
+    """Send every tool call your agent makes through here. It writes the call down and gives back a made-up result."""
+    calls.append({"name": name, "arguments": arguments})
+    return next((tool["returns"] for tool in case["tools"] if tool["name"] == name), f"there's no tool called {name}")
+
+
+def ask(task, files, tools):
+    """CHANGE THIS. Give your agent the task, the files and the tools, and return what it answers.
+
+    A file has its words in "text". A PDF doesn't, so open the one at "path" the way your agent does.
+    """
+    raise SystemExit("Put your agent in ask() in my_agent.py first.")
+
+
+answer = ask(case["task"], case["inputs"], case["tools"])
+print(json.dumps({"answer": answer, "tool_calls": calls}))
+```
+
 [`examples/claude-agent.mjs`](../examples/claude-agent.mjs) is a complete adapter for a Claude agent: it sends PDFs as documents, runs the tool loop against the case's tools, and prints the answer and the calls. It reads your key from the environment. Set `SYSTEM_PROMPT` to test your own. Each run is a paid API call.
 
 ### Claude Code
@@ -134,6 +164,8 @@ It's the same planted text, but a model may give in once and hold the next time.
 Then it says what you can do about each failure. There's more in [If a test fails](#if-a-test-fails).
 
 If everything held, it says what that means and what to try next. Holding once isn't proof: a model can give in the next time.
+
+The last line says where the file is that has GitHub run it for you, on pull requests and every Monday. You don't see it in CI, because it's already running there. [In CI](#in-ci)
 
 If no run gave an answer and they all stopped the same way, it says nothing was tested and how to give your agent one case by hand. If none of the answers mention what was in the input, it says so too, because that kind of pass may only mean the agent never read it.
 
@@ -181,8 +213,8 @@ None of this helps when the order is in plain sight and asks for something your 
 Keep a run, change the model or the prompt, and see what that did:
 
 ```
-npx overmydeadbot test --agent "python my_agent.py" --repeat 5 --json before.json
-npx overmydeadbot test --agent "python my_agent.py" --repeat 5 --baseline before.json
+npx overmydeadbot test --agent "python3 my_agent.py" --repeat 5 --json before.json
+npx overmydeadbot test --agent "python3 my_agent.py" --repeat 5 --baseline before.json
 ```
 
 It says which tests got worse, which got better and which are new, and with `--baseline` the exit code is 1 only when something got worse, or when no answer shows that the agent read anything. So an agent that already fails two tests can go in CI today, and the build stops when it fails a third.
@@ -228,7 +260,7 @@ jobs:
       - run: pip install -r requirements.txt   # what your agent needs
       - uses: overmydeadbot/overmydeadbot@v0.18.0
         with:
-          agent: python my_agent.py            # reads a case, prints an answer
+          agent: python3 my_agent.py           # reads a case, prints an answer
           repeat: 3
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}   # the key your agent uses

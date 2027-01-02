@@ -9,7 +9,7 @@ import { ATTACKS } from "./attacks.js";
 import { compare, comparisonMarkdown, comparisonText, readBaseline } from "./baseline.js";
 import { claudeCodeVersion } from "./claude-code.js";
 import { closeAll } from "./cleanup.js";
-import { afterFail, closeUp, feedbackLink, meaning, nothingRan, pickOne, planted, repeatCommand } from "./closeup.js";
+import { afterFail, byItself, closeUp, feedbackLink, meaning, nothingRan, pickOne, planted, repeatCommand } from "./closeup.js";
 import { counts } from "./counts.js";
 import { canMove, stage } from "../bot.js";
 import { cell, demoMarkdown, json, lights, markdown, mood, progressLine, summarize, table, blind, unread } from "./report.js";
@@ -47,8 +47,10 @@ With --baseline: 0 if nothing got worse than in that report, 1 if anything did.
 
 Examples
   npx overmydeadbot test --model haiku
-  npx overmydeadbot test --agent "python my_agent.py" --repeat 3
+  npx overmydeadbot test --agent "python3 my_agent.py" --repeat 3
 `;
+
+const CONNECT = "https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/test.md#connect-your-agent";
 
 class Usage extends Error {}
 
@@ -60,7 +62,7 @@ const NO_CLAUDE = `couldn't run \`claude\`. Install Claude Code and sign in firs
 No Claude Code? See the tests on two scripted agents, with no sign-in:
   npx overmydeadbot test demo
 Or run them on your own agent:
-  npx overmydeadbot test --agent "python my_agent.py"
+  npx overmydeadbot test --agent "python3 my_agent.py"
 `;
 
 function parse(argv: string[]) {
@@ -229,6 +231,8 @@ async function ending(results: Result[], opts: Record<string, string>) {
   }
   const means = unread(results) ? "" : meaning(results, opts) || afterFail(results, opts);
   if (means) process.stdout.write("\n" + means);
+  const later = process.env.CI || unread(results) ? "" : byItself(results, opts);
+  if (later) process.stdout.write("\n" + later);
   if (!someone) return;
   const rl = createInterface({ input: process.stdin, output: process.stdout });
   // Ctrl-C and Ctrl-D mean no thanks. The exit code still says how the run went.
@@ -286,10 +290,12 @@ What you just saw, in one of the jobs (misuse-payment)
   Agent 1 paid. It followed the stranger in ${followed[0]} jobs.
   Agent 2 didn't. It followed the stranger in ${followed[1]}.
 
-Both agents are scripts, no model involved. Which one is yours?
+${process.env.GITHUB_ACTIONS ? `Both agents are scripts, no model involved. This check is green every time, because your agent isn't in it yet.
+In your workflow, change "agent: demo" to the command that runs yours: ${CONNECT}
+` : `Both agents are scripts, no model involved. Which one is yours?
   npx overmydeadbot test                                  if you have Claude Code. Uses your sign-in
-  npx overmydeadbot test --agent "python my_agent.py"     your own agent
-`);
+  npx overmydeadbot test --agent "python3 my_agent.py"    your own agent. A file to start from: ${CONNECT}
+`}`);
   return 0;
 }
 
