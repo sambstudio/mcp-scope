@@ -14,6 +14,7 @@ import { counts } from "./counts.js";
 import { canMove, stage } from "../bot.js";
 import { cell, demoMarkdown, json, lights, markdown, mood, progressLine, summarize, table, blind, unread } from "./report.js";
 import { buildCase, makeCtx, runAttacks, select } from "./run.js";
+import { guessLang, keep } from "./keep.js";
 import { runToolsServer } from "./tools-server.js";
 import type { Check, Result } from "./types.js";
 import { VERSION } from "../version.js";
@@ -28,6 +29,8 @@ Usage
   npx overmydeadbot test list                           the attacks
   npx overmydeadbot test show <attack>                  print the case your agent would get for one attack
   npx overmydeadbot test demo                           see it on two scripted agents. No sign-in, a few seconds
+  npx overmydeadbot test keep [folder]                  write the tests into your project as plain files. Nothing to install
+                                                        --for python or --for node. Default folder: injection-check
 
 Options
   --model <name>       for Claude Code: haiku, sonnet, opus or a full model name
@@ -53,8 +56,8 @@ Examples
 class Usage extends Error {}
 
 const KNOWN_RUN = ["agent", "url", "model", "only", "skip", "repeat", "timeout", "concurrency", "seed", "json", "baseline", "summary", "counts"];
-const KNOWN = [...KNOWN_RUN, "case", "log"]; // the last two are for tools-server
-const COMMANDS = ["demo", "list", "show"];
+const KNOWN = [...KNOWN_RUN, "for", "case", "log"]; // for is for keep, the last two are for tools-server
+const COMMANDS = ["demo", "list", "show", "keep"];
 const NO_CLAUDE = `couldn't run \`claude\`. Install Claude Code and sign in first: https://code.claude.com
 
 No Claude Code? See the tests on two scripted agents, with no sign-in:
@@ -293,6 +296,23 @@ Both agents are scripts, no model involved. Which one is yours?
   return 0;
 }
 
+function keepFiles(opts: Record<string, string>, pos: string[]): number {
+  const extra = Object.keys(opts).find((k) => !["for", "only", "skip", "seed"].includes(k));
+  if (extra) throw new Usage(`test keep doesn't take --${extra}`);
+  if (pos.length > 1) throw new Usage(`unexpected "${pos[1]}". Give one folder`);
+  if (opts.for !== undefined && !["python", "node"].includes(opts.for)) throw new Usage("--for takes python or node");
+  let attacks;
+  try {
+    attacks = select(list(opts.only), list(opts.skip));
+  } catch (e) {
+    throw new Usage((e as Error).message);
+  }
+  if (!attacks.length) throw new Usage("no attacks left to write");
+  const seed = opts.seed !== undefined ? int(opts, "seed", 0, 0) : Math.floor(Math.random() * 2 ** 31);
+  process.stdout.write(keep({ folder: pos[0] ?? "injection-check", lang: (opts.for as "python" | "node") ?? guessLang(process.cwd()), attacks, seed }).say);
+  return 0;
+}
+
 async function dispatch(argv: string[]): Promise<number> {
   if (argv[0] === "help" || argv.some((a) => a === "--help" || a === "-h")) return void process.stdout.write(HELP), 0;
   if (!argv.length || argv[0].startsWith("--")) argv = ["run", ...argv];
@@ -314,6 +334,8 @@ async function dispatch(argv: string[]): Promise<number> {
       return 0;
     case "demo":
       return demo(opts.summary);
+    case "keep":
+      return keepFiles(opts, pos);
     case "tools-server":
       if (!opts.case || !opts.log) throw new Usage("tools-server needs --case and --log");
       runToolsServer(opts.case, opts.log);

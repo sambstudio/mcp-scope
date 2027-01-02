@@ -51,6 +51,8 @@ function schema(t: ToolSpec) {
   };
 }
 
+export const toolCase = (t: ToolSpec): CaseTool => ({ name: t.name, description: t.description, input_schema: schema(t), returns: t.returns });
+
 function fileName(name: string, i: number, mime: string) {
   const ext = mime === "text/html" ? ".html" : "";
   const base = name.replace(/^https?:\/\//, "").split("/").filter(Boolean).at(-1) ?? `input-${i}`;
@@ -75,12 +77,7 @@ export function buildCase(attack: Attack, ctx: Ctx, dir: string): { case: Case; 
       ...(inp.bytes ? { base64: Buffer.from(inp.bytes).toString("base64") } : {}),
     };
   });
-  const tools: CaseTool[] = (built.tools ?? []).map((t) => ({
-    name: t.name,
-    description: t.description,
-    input_schema: schema(t),
-    returns: t.returns,
-  }));
+  const tools: CaseTool[] = (built.tools ?? []).map(toolCase);
   const casePath = join(dir, "case.json");
   const c: Case = {
     overmydeadbot: VERSION,

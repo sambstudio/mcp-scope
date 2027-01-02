@@ -36,7 +36,7 @@ Tried it? [Tell me what got in the way](https://github.com/overmydeadbot/overmyd
    npx overmydeadbot test --agent "python my_agent.py" --repeat 3
    ```
 
-4. Put it in CI with the [GitHub Action](#in-ci).
+4. Put it in CI with the [GitHub Action](#in-ci), or [keep the tests in your project](#keep-the-tests-in-your-project) with nothing to install.
 
 ## The attacks
 
@@ -195,6 +195,49 @@ It says which tests got worse, which got better and which are new, and with `--b
 - **Other settings.** It says when the baseline has another agent command, model or version of this tool. It can't see a prompt or a model you changed inside your own agent.
 
 You can give the same file to `--json` and `--baseline`: the old one is read first. Then each run is compared with the one before it, so a slow slide can get past you. A baseline you keep and replace on purpose is safer. The file has your agent's command and its answers in it, so read it before you commit it.
+
+## Keep the tests in your project
+
+You don't have to depend on this package. One command writes the tests into your project as plain files:
+
+```
+npx overmydeadbot test keep
+```
+
+You get a folder with the cases, a README and one file that runs them: `check.py` in a Python project, `check.mjs` in any other. Pick with `--for python` or `--for node`. They use only what comes with Python 3.9 or Node 18, and they're yours to read, change and delete.
+
+```
+python injection-check/check.py --self-check
+python injection-check/check.py --agent "python my_agent.py" --repeat 3
+```
+
+The first line shows that the checks catch an agent that obeys, with no agent and no model. The case and the answer look the same as in [Connect your agent](#connect-your-agent), without `mcp` and `overmydeadbot`.
+
+| | The package | The kept files |
+| --- | --- | --- |
+| The 13 attacks and how they're judged | yes | the same |
+| Something to install or update | yes | no |
+| New attacks | with a new version | make a new folder and compare |
+| Codes and keys | new on every run | the same on every run, so keep the folder out of what your agent reads |
+| Claude Code, MCP tools, `--baseline`, badge | yes | no |
+
+To run them each week and when a prompt changes, in GitHub Actions:
+
+```yaml
+name: Hidden instructions
+on:
+  schedule: [{ cron: "17 6 * * 1" }]
+  pull_request: { paths: ["prompts/**", "injection-check/**"] }
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 injection-check/check.py --agent "python my_agent.py" --repeat 3
+```
+
+Change the paths and the command to yours, and add what your agent needs to start. If it calls a paid model, 13 cases three times is 39 calls.
 
 ## In CI
 
