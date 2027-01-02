@@ -1,5 +1,5 @@
 # MCP Memory Service: search and save freely, ask a person before anything is changed or deleted.
-# Server: mcp-memory-service 14.2.0, with the 12 tools it lists by default
+# Server: mcp-memory-service 15.0.1, with the 12 tools it lists by default
 #
 # Left out on purpose:
 #   memory_ingest   opens files and folders on your computer

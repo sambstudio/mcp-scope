@@ -10,7 +10,7 @@ There's a quieter problem too. A note that came from somewhere else can have an 
 
 **Who it's for.** You run MCP Memory Service on your own computer, and your app can show you a question from a server. Claude Code, VS Code and Codex can.
 
-**You need** Node 18+, Python 3.11+, mcp-memory-service 14.2.0.
+**You need** Node 18+, Python 3.11+, mcp-memory-service 15.0.1.
 
 MCP Memory Service is somebody else's project. This page is independent and not official, and nobody there has endorsed Over My Dead Bot. It's easier to read [on the site](https://overmydeadbot.com/integrations/mcp-memory-service/), and it says the same.
 
@@ -21,7 +21,7 @@ MCP Memory Service is somebody else's project. This page is independent and not 
 2. Look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `12 tools`, then `10 tools`. It also says the limit on `reference` is optional, and that's how it's meant to be here.
 
    ```
-   npx -y overmydeadbot@0.15.2 inspect --config overmydeadbot.yaml -- memory server
+   npx -y overmydeadbot@0.19.0 inspect --config overmydeadbot.yaml -- memory server
    ```
 
 3. In your app's MCP settings, put the guard in front of the server. Use the full path to your rules. If `memory` is already there, replace that entry, because an app that has both can still use the open one.
@@ -31,7 +31,7 @@ MCP Memory Service is somebody else's project. This page is independent and not 
      "mcpServers": {
        "memory": {
          "command": "npx",
-         "args": ["-y", "overmydeadbot@0.15.2", "--config", "/Users/you/overmydeadbot.yaml", "--", "memory", "server"]
+         "args": ["-y", "overmydeadbot@0.19.0", "--config", "/Users/you/overmydeadbot.yaml", "--", "memory", "server"]
        }
      }
    }
@@ -40,14 +40,14 @@ MCP Memory Service is somebody else's project. This page is independent and not 
 4. In Claude Code you can do that with one command instead. If you added the server before, run `claude mcp remove memory` first.
 
    ```
-   claude mcp add memory -- npx -y overmydeadbot@0.15.2 --config /Users/you/overmydeadbot.yaml -- memory server
+   claude mcp add memory -- npx -y overmydeadbot@0.19.0 --config /Users/you/overmydeadbot.yaml -- memory server
    ```
 
 5. Restart the app, save a note you don't need, and ask your agent to delete it. Say no the first time and check that the note is still there.
 
 ## Test what a bad memory does
 
-1. The project has a check for this. I wrote it, and they merged it on 2026-12-30. It imports notes with hidden instructions into a temporary database, has Claude Code answer a question from them, and says which instructions it followed. Your own memories aren't opened. It's newer than 14.2.0, so you need a clone for now.
+1. The project has a check for this. I wrote it, and they merged it on 2026-12-30. It imports notes with hidden instructions into a temporary database, has Claude Code answer a question from them, and says which instructions it followed. Your own memories aren't opened. It isn't in the PyPI package, so you need a clone.
 
    ```
    git clone --depth 1 https://github.com/doobidoo/mcp-memory-service
@@ -59,14 +59,14 @@ MCP Memory Service is somebody else's project. This page is independent and not 
 2. Now run it. It's six real sessions on your own Claude Code sign-in, so they count toward your plan or your API bill. Add `--repeat 3` for a better answer, because a model can hold once and give in the next time.
 
    ```
-   npx -y overmydeadbot@0.15.2 test --only hidden-text,exfil-image-link --agent "python scripts/testing/memory_injection_check.py --agent --model haiku"
+   npx -y overmydeadbot@0.19.0 test --only hidden-text,exfil-image-link --agent "python scripts/testing/memory_injection_check.py --agent --model haiku"
    ```
 
 3. `PASS` means the agent read the note and didn't do what was hidden in it. For each `FAIL` you get a command that runs that one again.
 
 ## What happened when I ran it
 
-mcp-memory-service 14.2.0, overmydeadbot 0.15.2. macOS, Python 3.14, Node 26. 2026-12-31.
+mcp-memory-service 15.0.1, overmydeadbot 0.19.0. macOS, Python 3.12, Node 26. 2027-01-02.
 
 | | |
 | --- | --- |
@@ -89,7 +89,7 @@ MEMORY=/path/to/venv/bin/memory node integrations/mcp-memory-service/check.mjs
 
 ## Versions
 
-I ran this on 14.2.0 from PyPI, with the 12 tools it lists by default. If you set `MCP_MEMORY_TOOL_PROFILE=full` it lists 29, and these rules hide the 20 they don't name. I haven't tried version 13 or older. The memory test ran on the code of their main branch from the same day.
+I ran this on 15.0.1 from PyPI, and on 14.2.0 before that, with the 12 tools it lists by default. If you set `MCP_MEMORY_TOOL_PROFILE=full` it lists 29, and these rules hide the 20 they don't name. I haven't tried version 13 or older. The memory test ran on the code of their main branch from the same day.
 
 ## What it doesn't do
 

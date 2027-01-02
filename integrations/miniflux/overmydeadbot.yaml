@@ -1,12 +1,13 @@
 # Miniflux: browse feeds and articles, change nothing.
-# Server: miniflux-mcp 0.9.1   (MINIFLUX_URL and MINIFLUX_API_KEY come from your environment)
+# Server: miniflux-mcp 0.10.1  (MINIFLUX_URL and MINIFLUX_API_KEY come from your environment)
 #
 # The agent sees these 6 of the server's 44 tools. Anything else is refused, even when
 # called by name, and so is any tool a later version adds.
 #
 # Left out on purpose, though they only read:
-#   get_feed, get_category_feeds, get_entry, get_feed_entry, get_category_entry
-#     return the feed's full settings. The lists below include each article's text.
+#   get_feed  returns the feed's full settings, with a saved login or cookie.
+#   get_entry, get_feed_entry, get_category_entry, get_category_feeds
+#     are fine since 0.10.1. The lists below already include each article's text, so you don't need them.
 #   fetch_original_content  makes Miniflux fetch a page from the web.
 #   get_users, get_me, get_api_keys, export  are about the account, not the articles.
 

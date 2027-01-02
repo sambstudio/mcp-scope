@@ -12,14 +12,14 @@
     "status": "not-applicable",
     "note": "It's a server, not an agent."
   },
-  "command": "npx -y overmydeadbot@0.15.2 inspect --config overmydeadbot.yaml -- miniflux-mcp",
+  "command": "npx -y overmydeadbot@0.19.0 inspect --config overmydeadbot.yaml -- miniflux-mcp",
   "versions": {
-    "miniflux-mcp": "0.9.1",
-    "overmydeadbot": "0.15.2"
+    "miniflux-mcp": "0.10.1",
+    "overmydeadbot": "0.19.0"
   },
   "ran_on": "macOS. Node 26",
-  "verified": "2026-12-31",
-  "native": "Since 0.10.1 it has its own list of allowed tools, `MCP_ALLOWED_TOOLS`. If you only want to hide tools, use that and skip this page. We read about it in its README and ran 0.9.1, which doesn't have it. What's left for the guard is a log, and a question before a change.",
+  "verified": "2027-01-02",
+  "native": "Since 0.10.1 it has its own list of allowed tools, `MCP_ALLOWED_TOOLS`. If you only want to hide tools, use that and skip this page. We ran it: with the same 6 tools, the other 38 don't exist. What's left for the guard is a log, and a question before a change.",
   "limits": [
     "Not run against a real Miniflux, or inside a particular app.",
     "--read-only hides all 44 tools, because the server doesn't mark which ones read.",
@@ -28,6 +28,6 @@
   "check": "node integrations/miniflux/check.mjs",
   "needs": [
     "Node 18+",
-    "miniflux-mcp 0.9.1"
+    "miniflux-mcp 0.10.1"
   ]
 }

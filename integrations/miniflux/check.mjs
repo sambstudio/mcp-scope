@@ -1,9 +1,10 @@
 // Real miniflux-mcp, in front of a stand-in Miniflux with made-up feeds. Nothing leaves this computer.
 //   MINIFLUX_MCP=/path/to/miniflux-mcp node integrations/miniflux/check.mjs
 import http from "node:http";
-import { check, connect, done, guard, logOf, need, rulesFor } from "../check.mjs";
+import { check, connect, done, guardAt, logOf, need, rulesFor } from "../check.mjs";
 
-const server = need(process.env.MINIFLUX_MCP, "Set MINIFLUX_MCP to a miniflux-mcp 0.9.1 binary.");
+const server = need(process.env.MINIFLUX_MCP, "Set MINIFLUX_MCP to a miniflux-mcp 0.10.1 binary.");
+const guard = guardAt("0.19.0");
 const rules = rulesFor(import.meta.url);
 const SECRET = "made-up-cookie-4471";
 
@@ -53,8 +54,10 @@ check("the server offers its tools", all.length === 44, `${all.length} tools`);
 seen = [];
 await bare.call("delete_feed", { feed_id: 8 });
 check("control: delete_feed deletes a feed", !feeds.has(8) && writes().length === 1, writes().join());
-const full = await bare.call("get_entry", { entry_id: 42 });
-check("control: get_entry carries the feed's saved settings", full.text.includes(SECRET));
+const full = await bare.call("get_feed", { feed_id: 7 });
+check("control: get_feed carries the feed's saved settings", full.text.includes(SECRET));
+const one = await bare.call("get_entry", { entry_id: 42 });
+check("get_entry doesn't any more, since 0.10.1", !one.error && !one.text.includes(SECRET));
 await bare.close();
 feeds.set(8, { ...feeds.get(7), id: 8 });
 

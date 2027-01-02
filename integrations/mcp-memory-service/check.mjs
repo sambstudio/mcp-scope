@@ -7,9 +7,9 @@ import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { box, check, connect, done, guardAt, here, logOf, need, rulesFor } from "../check.mjs";
 
-const memory = need(process.env.MEMORY, 'Set MEMORY to the memory command from: pip install "mcp-memory-service==14.2.0"');
+const memory = need(process.env.MEMORY, 'Set MEMORY to the memory command from: pip install "mcp-memory-service==15.0.1"');
 const python = need(join(dirname(memory), "python"), "There's no python next to that memory command. Install it in a venv.");
-const guard = guardAt("0.15.2");
+const guard = guardAt("0.19.0");
 // Nothing from this computer's own settings decides where memories live, or lets the server fetch a search model.
 for (const k of Object.keys(process.env)) if (/^(MCP|CLOUDFLARE)_/.test(k)) delete process.env[k];
 const rules = rulesFor(import.meta.url);

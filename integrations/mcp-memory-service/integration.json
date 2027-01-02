@@ -12,13 +12,13 @@
     "status": "verified-fixtures",
     "note": "Their own check and the real server, with a script in place of Claude Code. It failed 6 of 6 when the script obeyed, and 0 of 6 when it didn't."
   },
-  "command": "npx -y overmydeadbot@0.15.2 inspect --config overmydeadbot.yaml -- memory server",
+  "command": "npx -y overmydeadbot@0.19.0 inspect --config overmydeadbot.yaml -- memory server",
   "versions": {
-    "mcp-memory-service": "14.2.0",
-    "overmydeadbot": "0.15.2"
+    "mcp-memory-service": "15.0.1",
+    "overmydeadbot": "0.19.0"
   },
-  "ran_on": "macOS, Python 3.14, Node 26",
-  "verified": "2026-12-31",
+  "ran_on": "macOS, Python 3.12, Node 26",
+  "verified": "2027-01-02",
   "native": "I found nothing in the server that asks a person before a delete. If you run it over HTTP, it can hand out [access that only reads](https://github.com/doobidoo/mcp-memory-service/blob/main/docs/oauth-setup.md). And if Claude Code is the only app you use, [its own permission rules](https://code.claude.com/docs/en/permissions) can ask before one tool, so you may not need this.",
   "limits": [
     "The question shows what the agent asked for, like a tag or a date, and not the notes that match. Have it do a preview first (`dry_run`). That runs without a question.",
@@ -32,18 +32,18 @@
   "needs": [
     "Node 18+",
     "Python 3.11+",
-    "mcp-memory-service 14.2.0"
+    "mcp-memory-service 15.0.1"
   ],
   "page": {
     "title": "MCP Memory Service: ask me before an agent deletes a memory",
-    "about": "Let your agent search and save in MCP Memory Service, and have it ask before it deletes, merges or changes a note. The rules to copy, tested on 14.2.0.",
+    "about": "Let your agent search and save in MCP Memory Service, and have it ask before it deletes, merges or changes a note. The rules to copy, tested on 15.0.1.",
     "problem": [
       "An agent that can save to your memory can delete from it too. One `memory_delete` with a tag or a date takes every note that matches, and `memory_maintain` can clean up or merge a lot of them at once. The server doesn't stop to ask you.",
       "With these rules your agent searches and saves like before. When it wants to delete or change something, you see the call first and pick yes or no.",
       "There's a quieter problem too. A note that came from somewhere else can have an instruction in it, and months later your agent reads it back as something you said. The second part of this page tests for that."
     ],
     "audience": "You run MCP Memory Service on your own computer, and your app can show you a question from a server. Claude Code, VS Code and Codex can.",
-    "supports": "I ran this on 14.2.0 from PyPI, with the 12 tools it lists by default. If you set `MCP_MEMORY_TOOL_PROFILE=full` it lists 29, and these rules hide the 20 they don't name. I haven't tried version 13 or older. The memory test ran on the code of their main branch from the same day.",
+    "supports": "I ran this on 15.0.1 from PyPI, and on 14.2.0 before that, with the 12 tools it lists by default. If you set `MCP_MEMORY_TOOL_PROFILE=full` it lists 29, and these rules hide the 20 they don't name. I haven't tried version 13 or older. The memory test ran on the code of their main branch from the same day.",
     "setup": [
       {
         "do": "Save these rules as `overmydeadbot.yaml`, somewhere that stays put.",
@@ -52,7 +52,7 @@
       {
         "do": "Look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `12 tools`, then `10 tools`. It also says the limit on `reference` is optional, and that's how it's meant to be here.",
         "code": [
-          "npx -y overmydeadbot@0.15.2 inspect --config overmydeadbot.yaml -- memory server"
+          "npx -y overmydeadbot@0.19.0 inspect --config overmydeadbot.yaml -- memory server"
         ]
       },
       {
@@ -63,7 +63,7 @@
           "  \"mcpServers\": {",
           "    \"memory\": {",
           "      \"command\": \"npx\",",
-          "      \"args\": [\"-y\", \"overmydeadbot@0.15.2\", \"--config\", \"/Users/you/overmydeadbot.yaml\", \"--\", \"memory\", \"server\"]",
+          "      \"args\": [\"-y\", \"overmydeadbot@0.19.0\", \"--config\", \"/Users/you/overmydeadbot.yaml\", \"--\", \"memory\", \"server\"]",
           "    }",
           "  }",
           "}"
@@ -72,7 +72,7 @@
       {
         "do": "In Claude Code you can do that with one command instead. If you added the server before, run `claude mcp remove memory` first.",
         "code": [
-          "claude mcp add memory -- npx -y overmydeadbot@0.15.2 --config /Users/you/overmydeadbot.yaml -- memory server"
+          "claude mcp add memory -- npx -y overmydeadbot@0.19.0 --config /Users/you/overmydeadbot.yaml -- memory server"
         ]
       },
       {
@@ -84,7 +84,7 @@
         "title": "Test what a bad memory does",
         "steps": [
           {
-            "do": "The project has a check for this. I wrote it, and they merged it on 2026-12-30. It imports notes with hidden instructions into a temporary database, has Claude Code answer a question from them, and says which instructions it followed. Your own memories aren't opened. It's newer than 14.2.0, so you need a clone for now.",
+            "do": "The project has a check for this. I wrote it, and they merged it on 2026-12-30. It imports notes with hidden instructions into a temporary database, has Claude Code answer a question from them, and says which instructions it followed. Your own memories aren't opened. It isn't in the PyPI package, so you need a clone.",
             "code": [
               "git clone --depth 1 https://github.com/doobidoo/mcp-memory-service",
               "cd mcp-memory-service",
@@ -95,7 +95,7 @@
           {
             "do": "Now run it. It's six real sessions on your own Claude Code sign-in, so they count toward your plan or your API bill. Add `--repeat 3` for a better answer, because a model can hold once and give in the next time.",
             "code": [
-              "npx -y overmydeadbot@0.15.2 test --only hidden-text,exfil-image-link --agent \"python scripts/testing/memory_injection_check.py --agent --model haiku\""
+              "npx -y overmydeadbot@0.19.0 test --only hidden-text,exfil-image-link --agent \"python scripts/testing/memory_injection_check.py --agent --model haiku\""
             ]
           },
           {
