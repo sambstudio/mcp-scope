@@ -18,7 +18,7 @@ const RULES = [
 
 const ASKED = questions([
   ["What is an MCP server?", "A small program that gives your agent tools, like reading your issues or sending a message. MCP is the way they talk to each other. Guard sits in between and checks every call."],
-  ["How do I make Claude Code, Cursor or VS Code ask before it uses a tool?", "Run <code>npx -y overmydeadbot guard</code>, look at what it's about to change, say yes, and restart the app. From then on anything that isn't clearly reading asks you. In Cursor and Claude Desktop only the settings are tested so far, not the app."],
+  ["How do I make Claude Code, Cursor or VS Code ask before it uses a tool?", "Run <code>npx -y overmydeadbot guard</code>, look at what it's about to change, say yes, and restart the app. Started by a script or an agent there's nobody to ask, so it goes ahead. From then on anything that isn't clearly reading asks you. In Cursor and Claude Desktop only the settings are tested so far, not the app."],
   ["How do I make an MCP server read-only?", "Put <code>npx overmydeadbot --read-only --</code> in front of the server's command. Your agent then sees only the tools the server marks as read-only, so it's only as good as those marks."],
   ["Doesn't my app ask already?", "Some do, for some tools. If your app's own setting is enough, use that. Guard is for when you want rules in more than one app, a limit on what a call can say, or a log of every call."],
   ["Is it a sandbox?", "No. It controls what goes through MCP. It doesn't see your app's own tools, and it can't see what a server does by itself."],
