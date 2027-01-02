@@ -33,6 +33,13 @@ test("a frame for every job, and for the ones that change by themselves", () => 
   }
 });
 
+test("the job of the week changes inside the frame, so the code on somebody's page never has to", () => {
+  const html = read("embed/weekly/index.html");
+  for (const m of missions) assert.ok(!html.includes(m.title) && !html.includes(`/${m.id}`), `the page names ${m.id}, and next week that's wrong`);
+  for (const m of missions) assert.ok(!frameCode({ what: MOVING[0] }).includes(m.id), m.id);
+  assert.match(read("embed/web/embed-pick.mjs"), /weekly\(list/);
+});
+
 test("every file it loads is there, and has everything that's asked of it", () => {
   for (const f of scripts) for (const [, what, from] of read(f).matchAll(/^import ([^"]*?)(?: from )?"([^"]+)"/gm)) {
     const at = posix.join(posix.dirname(f), from);

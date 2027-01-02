@@ -20,7 +20,7 @@ import { oembedTag } from "./oembed.mjs";
 import { learn, loadPages } from "../learn/learn.mjs";
 import { sitemap } from "../learn/sitemap.mjs";
 import { bar, foot } from "../site/chrome.mjs";
-import { ld, llms, SITE_LD, trail } from "../site/found.mjs";
+import { GAME_LD, ld, llms, MANIFEST, SITE_LD, trail } from "../site/found.mjs";
 import { guardPage } from "../site/guard.mjs";
 import { testPage } from "../site/test.mjs";
 import { teach } from "../teach/page.mjs";
@@ -62,7 +62,7 @@ ${feedAt ? `<link rel="alternate" type="application/atom+xml" title="What change
 <meta property="og:image:alt" content="${esc(alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1C1626">
-${app || school ? `<link rel="icon" href="/play/pim.ico" sizes="32x32"><link rel="icon" href="/play/pim.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/play/pim-180.png">` : `<link rel="icon" href="/favicon.ico?v=${ICON}" sizes="32x32"><link rel="icon" href="/icon.svg?v=${ICON}" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON}">`}
+${app || school ? `<link rel="icon" href="/play/pim.ico" sizes="32x32"><link rel="icon" href="/play/pim.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/play/pim-180.png">${app ? '<link rel="manifest" href="/play/manifest.webmanifest">' : ""}` : `<link rel="icon" href="/favicon.ico?v=${ICON}" sizes="32x32"><link rel="icon" href="/icon.svg?v=${ICON}" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png?v=${ICON}">`}
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Jersey+20&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/play/web/${app || school ? "game" : "site"}.css">${app ? "" : '\n<link rel="stylesheet" href="/play/web/chrome.css">'}${counts ? '\n<script src="/cf.js" defer></script>' : ""}${app ? '\n<link rel="modulepreload" href="/play/web/missions.mjs"><link rel="modulepreload" href="/play/engine/engine.mjs">\n<script type="module" src="/play/web/app.mjs"></script>' : school ? head ?? '\n<script type="module" src="/play/web/academy.mjs"></script>' : ""}${hide ? "" : `\n${ld([trail(path, title.split(" | ")[0]), ...data])}`}
@@ -74,10 +74,10 @@ ${app ? `<div id="app">${body}</div>` : body}
 `);
 
   // The game
-  const words = (h1, text, more = "") => `<main class="wait"><h1>${esc(h1)}</h1><p>${esc(text)}</p>${more}<noscript><p>The game runs in your browser, so it needs JavaScript. <a href="${REPO}">The code is on GitHub</a>, and <code>npx -y overmydeadbot test demo</code> runs in a terminal.</p></noscript></main>`;
-  const about = `${missions.length} short jobs with an AI assistant that does what it's told, by anyone. Your shopping, your photos, your work. How much would you let it do? No account.`;
+  const words = (h1, text, more = "") => `<main class="wait"><h1>${esc(h1)}</h1><p>${esc(text)}</p>${more}<noscript><p>The game runs in your browser, so it needs JavaScript. <a href="${REPO}">The code is on GitHub</a>, and <code>npx -y overmydeadbot play</code> plays it in a terminal.</p></noscript></main>`;
+  const about = `A free browser game in ${missions.length} short jobs. Your AI assistant does what it's told, by anyone. Your shopping, your photos, your work: how much would you let it do? No account.`;
   const pic = (name) => `/play/og/${existsSync(join(here, "og", `${name}.png`)) ? name : "play"}.png`;
-  page({ path: "play/", title: `${course.title} | Over My Dead Bot`, about, app: true, alt: "Can You Trust Your AI Agent? A game about running an AI assistant", body: words(course.title, course.intro, `<p class="small"><a href="/learn/">What the jobs are about</a></p>`) });
+  page({ path: "play/", title: `${course.title} | Over My Dead Bot`, about, app: true, data: [GAME_LD], alt: "Can You Trust Your AI Agent? A game about running an AI assistant", body: words(course.title, course.intro, `<p class="small"><a href="/learn/">What the jobs are about</a></p>`) });
   for (const w of course.worlds) page({ path: `play/${w.id}/`, image: pic(w.id), alt: `${w.name}. ${w.says}`, title: `${w.name} | ${course.title}`, about: w.says, app: true, body: words(w.name, w.says) });
   let dares = 0;
   for (const m of missions) {
@@ -100,6 +100,7 @@ ${app ? `<div id="app">${body}</div>` : body}
   page({ path: "play/done/", title: `Your result | ${course.title}`, about, app: true, body: words("Your result", "Your scores stay in this browser.") });
   for (const f of ["icon.svg", "favicon.ico", "apple-touch-icon.png"]) copyFileSync(join(root, "media", "logo", f), join(out, f));
   copyFileSync(join(root, "media", "logo", "bot.svg"), join(out, "bot.svg"));
+  put("play/manifest.webmanifest", JSON.stringify(MANIFEST, null, 1) + "\n");
   for (const f of ["pim.svg", "pim.ico", "pim-180.png"]) copyFileSync(join(root, "media", "logo", f), join(out, "play", f));
   // Every script the game uses. The page builder itself stays home.
   const files = (dir) => readdirSync(join(here, "..", dir), { recursive: true }).filter((f) => f.endsWith(".mjs") && !/^(build|embed.*|oembed|scorm.*)\.mjs$/.test(f)).map((f) => `${dir}/${f}`);
@@ -160,7 +161,7 @@ function badge(left, right) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${a + b}" height="22" role="img" aria-label="${left} ${right}"><rect width="${a}" height="22" fill="#0A0A0A"/><rect x="${a}" width="${b}" height="22" fill="#5AA2FF"/><g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="11"><text x="10" y="15" fill="#F4F2ED" textLength="${a - 20}">${left}</text><text x="${a + 10}" y="15" fill="#0A0A0A" textLength="${b - 20}">${right}</text></g></svg>\n`;
 }
 
-const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json" };
+const TYPES = { ".html": "text/html; charset=utf-8", ".mjs": "text/javascript", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 export function serve(dir, port = 0) {
   const s = createServer((req, res) => {
     let p;
