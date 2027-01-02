@@ -2,7 +2,7 @@
 
 [miniflux-mcp](https://github.com/tssujt/miniflux-mcp) has 44 tools. With these rules your agent gets 6: list feeds and categories, read articles, see unread counts. It can't add, change or delete a feed, mark anything read, or manage users and API keys.
 
-**If that's all you want, you don't need us.** Since 0.10.1 miniflux-mcp has [its own list of allowed tools](https://github.com/tssujt/miniflux-mcp#readme). Put this in its environment and you get the same 6. The other 38 don't exist, and a name with a typo stops the server from starting:
+**If that's all you want, you don't need us.** Since 0.10.0 miniflux-mcp has [its own list of allowed tools](https://github.com/tssujt/miniflux-mcp#readme). Put this in its environment and you get the same 6. The other 38 don't exist, and a name with a typo stops the server from starting:
 
 ```
 MCP_ALLOWED_TOOLS=get_feeds,get_categories,get_entries,get_feed_entries,get_category_entries,fetch_counters
@@ -58,7 +58,7 @@ The real miniflux-mcp 0.10.1, built from its `v0.10.1` tag on 2027-01-02, in fro
 ## What this doesn't do
 
 - We haven't run it against a real Miniflux, or inside a particular app.
-- `get_feed` is left out because it returns the feed's full settings. If you saved a login or cookie for a feed, those can be in there. Before 0.10.1 the tools that open one article did that too, so update first. `get_entries` includes the article text, so you can still read.
+- `get_feed` is left out because it returns the feed's full settings. If you saved a login or cookie for a feed, those can be in there. Before 0.10.0 the tools that open one article did that too, and before 0.10.1 so did `get_category_feeds`, so update first. `get_entries` includes the article text, so you can still read.
 - `--read-only` doesn't work here. miniflux-mcp 0.10.1 doesn't mark which tools only read, so it hides all 44.
 - It covers one connection. An agent that can run commands and knows your API key can still reach Miniflux without it.
 - An article can still carry instructions meant for your agent. These rules limit what it can do about them.

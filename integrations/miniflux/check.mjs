@@ -57,7 +57,7 @@ check("control: delete_feed deletes a feed", !feeds.has(8) && writes().length ==
 const full = await bare.call("get_feed", { feed_id: 7 });
 check("control: get_feed carries the feed's saved settings", full.text.includes(SECRET));
 const one = await bare.call("get_entry", { entry_id: 42 });
-check("get_entry doesn't any more, since 0.10.1", !one.error && !one.text.includes(SECRET));
+check("get_entry doesn't any more, since 0.10.0", !one.error && !one.text.includes(SECRET));
 await bare.close();
 feeds.set(8, { ...feeds.get(7), id: 8 });
 
