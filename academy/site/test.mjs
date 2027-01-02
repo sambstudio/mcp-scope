@@ -101,7 +101,7 @@ export function testPage() {
 <div class="wrap yours" id="yours"><h2>Now yours.</h2><ul class="ways">
 <li><h3>Look first</h3><p>Two scripts take the test, one that obeys everything and one that doesn't. No key, a few seconds.</p>${cmd("npx overmydeadbot test demo")}</li>
 <li><h3>Claude Code</h3><p>Nothing to write. It counts toward your plan.</p>${cmd("npx overmydeadbot test --model haiku")}</li>
-<li><h3>Your own agent</h3><p>It needs one small file that reads a job and prints an answer. <a href="${REPO}/blob/main/docs/test.md#connect-your-agent">Copy one and change it</a>.</p>${cmd('npx overmydeadbot test --agent "python my_agent.py"')}</li>
+<li><h3>Your own agent</h3><p>It needs one small file that reads a job and prints an answer. <a href="${REPO}/blob/main/docs/test.md#connect-your-agent">Copy one and change it</a>.</p>${cmd('npx overmydeadbot test --agent "python3 my_agent.py"')}</li>
 <li><h3>Every pull request</h3><p>It runs on GitHub when your prompt or your model changes, and stops the merge when an order works.</p><p class="row"><a class="btn full" href="/integrations/github-actions/">Put it on GitHub</a><a class="btn" href="/badges/">Show the result in your README</a></p></li></ul></div>
 
 <div class="band"><div class="wrap fair"><div><h2>What a pass means</h2>${part("test.md", "## What a pass means")}</div><div><h2>What it doesn't do yet</h2>${part("test.md", "## What it doesn't do (yet)")}</div></div></div>

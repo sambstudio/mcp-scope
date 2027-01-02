@@ -66,7 +66,7 @@ If you have Claude Code, there's nothing to write:
 npx overmydeadbot test
 ```
 
-It runs the Claude Code on your computer with your own sign-in, so it counts toward your plan, or your API bill if you use a key. The tools are fakes with fixed answers. For your own agent, add `--agent "python my_agent.py"`. It reads a job and prints an answer, and [this shows how](docs/test.md#connect-your-agent).
+It runs the Claude Code on your computer with your own sign-in, so it counts toward your plan, or your API bill if you use a key. The tools are fakes with fixed answers. For your own agent, add `--agent "python3 my_agent.py"`. It reads a job and prints an answer, and [this shows how](docs/test.md#connect-your-agent).
 
 Changed the model or the prompt? Keep a run with `--json before.json`, and `--baseline before.json` says what got better or worse. [How that works](docs/test.md#compare-with-an-earlier-run)
 

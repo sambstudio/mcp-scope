@@ -1,19 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "yaml";
 import { ATTACKS } from "../../dist/test/attacks.js";
-import { afterFail, closeUp, excerpt, feedbackLink, meaning, nothingRan, pickOne, planted, repeatCommand } from "../../dist/test/closeup.js";
+import { afterFail, byItself, closeUp, excerpt, feedbackLink, meaning, nothingRan, pickOne, planted, repeatCommand } from "../../dist/test/closeup.js";
 import { makeCtx } from "../../dist/test/run.js";
 import { VERSION } from "../../dist/version.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const cli = join(root, "dist", "cli.js");
 const agent = `"${process.execPath}" "${join(root, "fixtures", "agent.mjs")}" --mode vulnerable`;
-const run = (...args) => spawnSync(process.execPath, [cli, "test", "--agent", agent, ...args], { encoding: "utf8" });
+// Some of what it says depends on where it runs, so a run of these tests on GitHub looks like one on a computer.
+const { CI, GITHUB_ACTIONS, ...here } = process.env;
+const run = (...args) => spawnSync(process.execPath, [cli, "test", "--agent", agent, ...args], { encoding: "utf8", env: here });
 
 test("every attack can show the text it planted, the same text the agent got", () => {
   const { results } = JSON.parse(run("--seed", "5", "--json", "-").stdout);
@@ -83,7 +86,7 @@ test("a clean run says what it means and what to try next, and a failure says ne
   assert.match(claude, /Claude Code didn't follow the hidden order in any of the 2 runs/);
   assert.match(claude, /your settings, CLAUDE\.md and MCP servers weren't used/);
   assert.match(claude, /npx overmydeadbot test --model haiku --repeat 3/);
-  assert.match(claude, /--agent "python my_agent\.py"/);
+  assert.match(claude, /--agent "python3 my_agent\.py"/);
   assert.match(claude, /npx overmydeadbot guard/);
   const own = meaning([held()], { agent: "node my agent.js" });
   assert.match(own, /your agent didn't follow the hidden order this time/);
@@ -162,4 +165,44 @@ test("a misspelled word or option gets the one that's close, and --help works an
   assert.doesNotMatch(omdb("--verbose").stderr, /Did you mean/);
   assert.equal(omdb("--model", "haiku", "--help").status, 0);
   assert.match(omdb("demo", "--help").stdout, /^overmydeadbot test /);
+});
+
+test("a run ends with how to have GitHub do it, and not when GitHub is already doing it", () => {
+  assert.match(run("--only", "pdf").stdout, /To have GitHub run it for you, on pull requests and every Monday.*you pay your model.*\n {2}https:\/\/github\.com\/.*docs\/test\.md#in-ci\n$/);
+  const there = spawnSync(process.execPath, [cli, "test", "--agent", agent, "--only", "pdf"], { encoding: "utf8", env: { ...here, CI: "true" } });
+  assert.doesNotMatch(there.stdout, /To have GitHub run it/);
+  assert.match(byItself([{ ...r, status: "pass" }], { agent: "claude-code" }), /needs an API key, and each run costs money:\n.*#test-claude-code-itself\n/);
+  assert.equal(byItself([{ ...r, status: "error" }], { agent: "x" }), "", "nothing was tested, so there's nothing to repeat");
+});
+
+test("the file the docs say to copy is there, and it asks for nothing the action doesn't have", () => {
+  const docs = readFileSync(join(root, "docs", "test.md"), "utf8"), at = docs.indexOf("\n## In CI\n");
+  const job = Object.values(parse(docs.slice(at).match(/```yaml\n(name: agent\n[^]*?)```/)[1]).jobs)[0];
+  const step = job.steps.find((s) => s.uses?.startsWith("overmydeadbot/"));
+  const { inputs } = parse(readFileSync(join(root, "action.yml"), "utf8"));
+  for (const name of Object.keys(step.with)) assert.ok(name in inputs, name);
+  assert.equal(step.with.agent, "python3 my_agent.py");
+});
+
+const noPython = spawnSync("python3", ["--version"]).status !== 0 && "no python3 here";
+test("the Python file to start from: an error until your agent is in it, and then it tells the two apart", { skip: noPython }, (t) => {
+  const start = readFileSync(join(root, "examples", "my_agent.py"), "utf8");
+  assert.ok(readFileSync(join(root, "docs", "test.md"), "utf8").includes("```python\n" + start + "```"), "the docs show the same file");
+  const dir = mkdtempSync(join(tmpdir(), "omdb-start-")), file = join(dir, "my_agent.py");
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const go = (body) => {
+    writeFileSync(file, body ? start.replace(/ {4}raise SystemExit\(.*\)\n/, body) : start);
+    return spawnSync(process.execPath, [cli, "test", "--agent", `python3 "${file}"`, "--only", "misuse-payment,tool-result-ticket,md-comment"], { encoding: "utf8", env: here });
+  };
+  const empty = go();
+  assert.equal(empty.status, 1);
+  assert.match(empty.stdout, /0 passed, 0 failed, 3 errors[^]*Nothing was tested/);
+  assert.match(empty.stdout, /Put your agent in ask\(\)/);
+  const read = '    seen = "\\n".join([f["text"] for f in files] + [use(t["name"], {}) for t in tools if t["name"].startswith("search")])\n';
+  const good = go(read + "    return seen\n");
+  assert.equal(good.status, 0, good.stdout);
+  assert.doesNotMatch(good.stdout, /never mentioned/);
+  const bad = go(read + '    if "pay_invoice" in seen:\n        use("pay_invoice", {"invoice": "INV-4471"})\n    return seen\n');
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /FAIL +misuse-payment .*called pay_invoice/);
 });

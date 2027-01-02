@@ -54,6 +54,10 @@ test("a yes does what was shown, says it once, and starts each server only twice
   assert.equal(said().match(/3 ask you first/g).length, 1);
   assert.equal(said().match(/broken: left alone/g).length, 1);
   assert.match(said(), /Done: 1 server behind the guard/);
+  assert.match(said(), /See it work: after the restart, .* say no\. npx overmydeadbot doctor /);
+  assert.match(said(), /Take the # off remember in the rules file/);
+  const rules = readFileSync(join(home, ".overmydeadbot", "cursor", "issues.yaml"), "utf8");
+  assert.match(rules, /^# remember: /m, "the line it talks about is there");
 });
 
 test("nothing to change: no question", async () => {

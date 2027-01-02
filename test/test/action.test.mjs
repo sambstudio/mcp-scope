@@ -36,6 +36,10 @@ test("the demo needs no key and no agent, passes, and shows both agents on the r
   assert.match(r.page, /followed the stranger in 13 of 13 jobs, the other in 0/);
   assert.match(r.page, /no model involved, so this says nothing about yours yet/);
   assert.equal(r.page.match(/❌ followed it \| ✅ held/g).length, 13);
+  assert.match(r.page, /The demo is green every time, because your agent isn't in it/);
+  const log = runAction(t, { agent: "demo" }, { GITHUB_ACTIONS: "true" }).out;
+  assert.match(log, /This check is green every time[^]*change "agent: demo" to the command that runs yours: https/);
+  assert.doesNotMatch(log, /if you have Claude Code/, "nobody has a terminal there");
 });
 
 test("with nothing set it says what to set, on the page too", (t) => {

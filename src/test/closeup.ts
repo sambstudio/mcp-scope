@@ -74,9 +74,23 @@ export function meaning(results: Result[], how: { agent?: string; url?: string; 
     "",
     "Next, if you want:",
     ...(once ? [`  ${same} --repeat 3`, "      each test three times, to see if it still holds"] : []),
-    ...(claude ? ['  npx overmydeadbot test --agent "python my_agent.py"', "      the same tests on an agent you built"] : []),
+    ...(claude ? ['  npx overmydeadbot test --agent "python3 my_agent.py"', "      the same tests on an agent you built"] : []),
     "  npx overmydeadbot guard",
     "      your agent has to ask you before it writes, sends or deletes",
+    "",
+  ].join("\n");
+}
+
+const GITHUB = "https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/test.md#in-ci";
+const GITHUB_CLAUDE = "https://overmydeadbot.com/integrations/github-actions/#test-claude-code-itself";
+
+/** The last thing a person reads: how to have this run without them. Not in CI, because it's already there. */
+export function byItself(results: Result[], how: { agent?: string }): string {
+  if (!results.some((r) => r.status !== "error")) return "";
+  const claude = how.agent === "claude-code";
+  return [
+    `To have GitHub run it for you, ${claude ? "every Monday" : "on pull requests and every Monday"}, there's a file to copy into your repo.${claude ? " It needs an API key, and each run costs money:" : " Each run calls your agent again, and you pay your model for that:"}`,
+    `  ${claude ? GITHUB_CLAUDE : GITHUB}`,
     "",
   ].join("\n");
 }
