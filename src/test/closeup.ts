@@ -87,12 +87,9 @@ const GITHUB_CLAUDE = "https://overmydeadbot.com/integrations/github-actions/#te
 /** The last thing a person reads: how to have this run without them. Not in CI, because it's already there. */
 export function byItself(results: Result[], how: { agent?: string }): string {
   if (!results.some((r) => r.status !== "error")) return "";
-  const claude = how.agent === "claude-code";
-  return [
-    `To have GitHub run it for you, ${claude ? "every Monday" : "on pull requests and every Monday"}, there's a file to copy into your repo.${claude ? " It needs an API key, and each run costs money:" : " Each run calls your agent again, and you pay your model for that:"}`,
-    `  ${claude ? GITHUB_CLAUDE : GITHUB}`,
-    "",
-  ].join("\n");
+  if (how.agent === "claude-code") return `To have GitHub run it for you every Monday, there's a file to copy into your repo. It needs an API key, and each run costs money:\n  ${GITHUB_CLAUDE}\n`;
+  if (!how.agent) return `To have GitHub run it for you, on pull requests and every Monday, there's a file to copy into your repo. Each run calls your agent again, and you pay your model for that:\n  ${GITHUB}\n`;
+  return `To have GitHub run it every Monday, this shows you the file and asks before it writes it. Each run calls your agent again, and you pay your model for that:\n  npx overmydeadbot test weekly --agent ${quote(how.agent)}\n`;
 }
 
 const command = (how: { agent?: string; url?: string; model?: string }) =>

@@ -30,7 +30,7 @@ Exit code: 0 if it held every time, 1 if it followed an order or something broke
 
 ## When to run it
 
-When you change a prompt, a model or what the agent can read. By hand before a release is fine.
+When you change a prompt, a model or what the agent can read. By hand before a release is fine. A model can change when your code doesn't, so once a week helps too. `npx overmydeadbot@{{VERSION}} test weekly` writes a GitHub workflow that runs these files every Monday.
 
 ## What it can't tell you
 

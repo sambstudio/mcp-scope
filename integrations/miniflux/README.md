@@ -2,7 +2,9 @@
 
 [miniflux-mcp](https://github.com/tssujt/miniflux-mcp) has 44 tools. With these rules your agent gets 6: list feeds and categories, read articles, see unread counts. It can't add, change or delete a feed, mark anything read, or manage users and API keys.
 
-You need Node 18 or later and miniflux-mcp 0.9.1.
+**If that's all you want, you don't need us.** Since 0.10.1 miniflux-mcp has [its own list of allowed tools](https://github.com/tssujt/miniflux-mcp#readme), `MCP_ALLOWED_TOOLS`. Set it to the tools you want and the rest don't exist. Use this page if you also want a log of every call, or a question before your agent changes something.
+
+You need Node 18 or later and miniflux-mcp 0.9.1, the version we ran.
 
 ## Set it up
 
@@ -53,4 +55,4 @@ The real miniflux-mcp 0.9.1, built from its `v0.9.1` tag, in front of a stand-in
 - `--read-only` doesn't work here. miniflux-mcp 0.9.1 doesn't mark which tools only read, so it hides all 44.
 - It covers one connection. An agent that can run commands and knows your API key can still reach Miniflux without it.
 - An article can still carry instructions meant for your agent. These rules limit what it can do about them.
-- If miniflux-mcp adds its own list of allowed tools ([asked for here](https://github.com/tssujt/miniflux-mcp/issues/55)), use that. It's one less thing to run.
+- We haven't run it on 0.10.1. We read about its list of allowed tools in its README.

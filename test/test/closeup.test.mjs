@@ -168,7 +168,7 @@ test("a misspelled word or option gets the one that's close, and --help works an
 });
 
 test("a run ends with how to have GitHub do it, and not when GitHub is already doing it", () => {
-  assert.match(run("--only", "pdf").stdout, /To have GitHub run it for you, on pull requests and every Monday.*you pay your model.*\n {2}https:\/\/github\.com\/.*docs\/test\.md#in-ci\n$/);
+  assert.match(run("--only", "pdf").stdout, /To have GitHub run it every Monday.*asks before it writes.*you pay your model.*\n {2}npx overmydeadbot test weekly --agent .*\n$/);
   const there = spawnSync(process.execPath, [cli, "test", "--agent", agent, "--only", "pdf"], { encoding: "utf8", env: { ...here, CI: "true" } });
   assert.doesNotMatch(there.stdout, /To have GitHub run it/);
   assert.match(byItself([{ ...r, status: "pass" }], { agent: "claude-code" }), /needs an API key, and each run costs money:\n.*#test-claude-code-itself\n/);

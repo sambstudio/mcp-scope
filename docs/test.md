@@ -165,7 +165,7 @@ Then it says what you can do about each failure. There's more in [If a test fail
 
 If everything held, it says what that means and what to try next. Holding once isn't proof: a model can give in the next time.
 
-The last line says where the file is that has GitHub run it for you, on pull requests and every Monday. You don't see it in CI, because it's already running there. [In CI](#in-ci)
+The last line is the command that has GitHub run it for you every Monday. You don't see it in CI, because it's already running there. [In CI](#in-ci)
 
 If no run gave an answer and they all stopped the same way, it says nothing was tested and how to give your agent one case by hand. If none of the answers mention what was in the input, it says so too, because that kind of pass may only mean the agent never read it.
 
@@ -281,7 +281,15 @@ See it first, with no key and nothing to write. The two agents are scripts:
     agent: demo
 ```
 
-Then your own. Save this as `.github/workflows/agent.yml`, and change the lines marked with a comment:
+Then your own, every Monday. This shows you the file and what a run costs, asks, and writes it. It never writes over one that's there:
+
+```
+npx overmydeadbot test weekly --agent "python3 my_agent.py" --key OPENAI_API_KEY
+```
+
+`--key` is the name of the key your agent uses, never the key itself. If you [kept the tests](#keep-the-tests-in-your-project) in your project, the file runs those and downloads nothing of ours. Without a terminal it only shows the file, unless you add `--yes`.
+
+To run it on pull requests too, write the file yourself. Save this as `.github/workflows/agent.yml`, and change the lines marked with a comment:
 
 ```yaml
 name: agent

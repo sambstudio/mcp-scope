@@ -20,7 +20,7 @@ GitHub's MCP server is somebody else's project. This page is independent and not
 
 2. Save these rules as `overmydeadbot.yaml`, somewhere that stays put. Change `your-name` and `your-project` in both places: under `lock`, and in the rule for `search_code`. The file: [overmydeadbot.yaml](overmydeadbot.yaml)
 
-3. Look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `48 tools` and then `29 tools`, and 11 of them say `needs approval`.
+3. Get GitHub's server if you don't have it: [2.4.2, one file for your computer](https://github.com/github/github-mcp-server/releases/tag/v2.4.2). Put it where your terminal finds it, or write its full path in place of `github-mcp-server`. Then look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `48 tools` and then `29 tools`, and 11 of them say `needs approval`.
 
    ```
    export GITHUB_PERSONAL_ACCESS_TOKEN=...

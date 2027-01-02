@@ -7,6 +7,7 @@ const COMMAND_LIST = `
   npx overmydeadbot test demo see it on two scripted agents first. No key, no sign-in, a few seconds
   npx overmydeadbot test      13 tests: does your agent take orders hidden in what it reads?
                               Runs Claude Code with your sign-in. Add --agent "<command>" for your own agent
+                              test weekly has GitHub run them every Monday. test keep puts them in your project as your own files
   npx overmydeadbot try       you play the person an agent has to ask. Made-up files, one minute
   npx overmydeadbot guard     put a question in front of the tools your agents already have.
                               Shows what would change and asks you first. --dry-run only shows

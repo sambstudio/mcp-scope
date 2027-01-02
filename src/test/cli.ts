@@ -15,6 +15,7 @@ import { canMove, stage } from "../bot.js";
 import { cell, demoMarkdown, json, lights, markdown, mood, progressLine, summarize, table, blind, unread } from "./report.js";
 import { buildCase, makeCtx, runAttacks, select } from "./run.js";
 import { guessLang, keep } from "./keep.js";
+import { after, already, before, WEEKLY, weekly, writeWeekly } from "./weekly.js";
 import { runToolsServer } from "./tools-server.js";
 import type { Check, Result } from "./types.js";
 import { VERSION } from "../version.js";
@@ -31,6 +32,8 @@ Usage
   npx overmydeadbot test demo                           see it on two scripted agents. No sign-in, a few seconds
   npx overmydeadbot test keep [folder]                  write the tests into your project as plain files. Nothing to install
                                                         --for python or --for node. Default folder: injection-check
+  npx overmydeadbot test weekly --agent "<command>"     have GitHub run them every Monday. Shows the file, asks, then writes it
+                                                        --key <name> for the key your agent uses, --repeat <n>, --yes
 
 Options
   --model <name>       for Claude Code: haiku, sonnet, opus or a full model name
@@ -58,8 +61,8 @@ const CONNECT = "https://github.com/overmydeadbot/overmydeadbot/blob/main/docs/t
 class Usage extends Error {}
 
 const KNOWN_RUN = ["agent", "url", "model", "only", "skip", "repeat", "timeout", "concurrency", "seed", "json", "baseline", "summary", "counts"];
-const KNOWN = [...KNOWN_RUN, "for", "case", "log"]; // for is for keep, the last two are for tools-server
-const COMMANDS = ["demo", "list", "show", "keep"];
+const KNOWN = [...KNOWN_RUN, "for", "key", "yes", "case", "log"]; // for keep, weekly and tools-server
+const COMMANDS = ["demo", "list", "show", "keep", "weekly"];
 const NO_CLAUDE = `couldn't run \`claude\`. Install Claude Code and sign in first: https://code.claude.com
 
 No Claude Code? See the tests on two scripted agents, with no sign-in:
@@ -81,7 +84,8 @@ function parse(argv: string[]) {
         const meant = closest(name, KNOWN_RUN);
         throw new Usage(`unknown option --${name}${COMMANDS.includes(name) ? `. Did you mean "npx overmydeadbot test ${name}"?` : meant ? `. Did you mean --${meant}?` : ""}`);
       }
-      if (eq > 0) opts[a.slice(2, eq)] = a.slice(eq + 1);
+      if (name === "yes") opts.yes = "yes";
+      else if (eq > 0) opts[a.slice(2, eq)] = a.slice(eq + 1);
       else {
         const v = rest[i + 1];
         if (v === undefined || (v.startsWith("--") && v !== "-")) throw new Usage(`${a} needs a value`);
@@ -319,6 +323,36 @@ function keepFiles(opts: Record<string, string>, pos: string[]): number {
   return 0;
 }
 
+async function weeklyFile(opts: Record<string, string>, pos: string[]): Promise<number> {
+  const extra = Object.keys(opts).find((k) => !["agent", "repeat", "key", "yes"].includes(k));
+  if (extra) throw new Usage(`test weekly doesn't take --${extra}`);
+  if (pos.length > 1) throw new Usage(`unexpected "${pos[1]}". Quote the agent command: --agent "node agent.js"`);
+  if (!opts.agent) throw new Usage('test weekly needs the command that runs your agent: --agent "python3 my_agent.py"');
+  if (opts.agent === "demo") throw new Usage("the demo is two scripts and it's green every time, so there's nothing to learn from it each week. Give the command that runs your agent");
+  if (opts.agent === "claude-code") throw new Usage("for Claude Code there's a file to copy: https://overmydeadbot.com/integrations/github-actions/#test-claude-code-itself");
+  let w;
+  try {
+    w = weekly({ agent: opts.agent, repeat: int(opts, "repeat", 3), key: opts.key, folder: pos[0] });
+  } catch (e) {
+    throw e instanceof Usage ? e : new Usage((e as Error).message);
+  }
+  if (already(w.root)) throw new Usage(`${WEEKLY} is already there, so I left it alone`);
+  process.stdout.write(before(w) + "\n");
+  if (!opts.yes) {
+    if (!process.stdin.isTTY || !process.stdout.isTTY) return void process.stdout.write("Nothing was written. Add --yes to write it.\n"), 0;
+    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const said = await new Promise<string>((ok) => {
+      rl.on("close", () => ok(""));
+      rl.question("Write it? y/N ").then(ok, () => ok(""));
+    });
+    rl.close();
+    if (!/^y(es)?$/i.test(said.trim())) return void process.stdout.write("Nothing was written.\n"), 0;
+  }
+  writeWeekly(w.root, w.text);
+  process.stdout.write(after(w));
+  return 0;
+}
+
 async function dispatch(argv: string[]): Promise<number> {
   if (argv[0] === "help" || argv.some((a) => a === "--help" || a === "-h")) return void process.stdout.write(HELP), 0;
   if (!argv.length || argv[0].startsWith("--")) argv = ["run", ...argv];
@@ -342,6 +376,8 @@ async function dispatch(argv: string[]): Promise<number> {
       return demo(opts.summary);
     case "keep":
       return keepFiles(opts, pos);
+    case "weekly":
+      return weeklyFile(opts, pos);
     case "tools-server":
       if (!opts.case || !opts.log) throw new Usage("tools-server needs --case and --log");
       runToolsServer(opts.case, opts.log);

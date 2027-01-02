@@ -80,6 +80,9 @@ See that they work, with no agent and no model:
 Then your own agent:
   ${words.RUN} --agent "${words.EXAMPLE}" --repeat 3
 
+Once that works, GitHub can run it every Monday, still with these files only. Commit them first. This shows the workflow and asks before it writes it:
+  npx overmydeadbot test weekly${o.folder === "injection-check" ? "" : ` ${/ /.test(o.folder) ? `"${o.folder}"` : o.folder}`} --agent "${words.EXAMPLE}"
+
 They're yours. You don't need this package again, and deleting the folder takes them out.
 `,
   };

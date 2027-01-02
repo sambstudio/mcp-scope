@@ -54,7 +54,7 @@
         "file": "overmydeadbot.yaml"
       },
       {
-        "do": "Look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `48 tools` and then `29 tools`, and 11 of them say `needs approval`.",
+        "do": "Get GitHub's server if you don't have it: [2.4.2, one file for your computer](https://github.com/github/github-mcp-server/releases/tag/v2.4.2). Put it where your terminal finds it, or write its full path in place of `github-mcp-server`. Then look before you change anything. This lists the server's tools and says which ones ask. Your app's settings aren't touched. You should see `48 tools` and then `29 tools`, and 11 of them say `needs approval`.",
         "code": [
           "export GITHUB_PERSONAL_ACCESS_TOKEN=...",
           "npx -y overmydeadbot@0.18.0 inspect --config overmydeadbot.yaml -- github-mcp-server stdio"
